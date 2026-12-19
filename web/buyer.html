@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CompostIQ compost — buy from housing societies near you</title><meta name="theme-color" content="#040604">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/core.css">
+<style>
+  body{cursor:auto;background:radial-gradient(ellipse at 20% 0,rgba(124,255,107,.1),transparent 50%),radial-gradient(ellipse at 90% 30%,rgba(255,159,67,.08),transparent 50%),#040604}
+  button{cursor:pointer}
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 18px 80px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:24px}header b{font:800 22px var(--f-d)}header .sp{flex:1}
+  h1{font:800 clamp(28px,4vw,44px)/1.05 var(--f-d);letter-spacing:-.03em;margin:10px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-top:18px}
+  .lst{display:flex;flex-direction:column;gap:10px;animation:rise .5s var(--ease) both}
+  .lst .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .lst h3{font:700 18px var(--f-d)}.price{font:800 26px var(--f-d);color:var(--neon)}.price small{font:500 12px var(--f-m);color:var(--mut)}
+  .qty{display:flex;align-items:center;gap:8px}.qty button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line2);font:700 18px var(--f-d);color:var(--ink)}
+  .qty input[type=number]{width:90px;text-align:center;font:700 18px var(--f-d)}
+  .tot{font:600 13px var(--f-m);color:var(--mut)}
+  .ord{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--line);margin-top:8px}
+  .pay{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;place-items:center;z-index:300;padding:16px}.modal.on{display:grid}
+  .modal .box{max-width:520px;width:100%}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .demo-tag{font:700 10px var(--f-m);letter-spacing:.12em;color:var(--yellow);border:1px solid rgba(255,181,71,.5);padding:2px 7px;border-radius:99px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/icons/logo.svg" width="36" height="36" alt=""><b>Compost<span class="grad">IQ</span> compost</b><span class="sp"></span><span id="langSlot"></span></header>
+  <div class="k" id="who">loading…</div>
+  <h1>Fresh compost from housing societies near you</h1>
+  <p class="mut" style="max-width:62ch">Every bag comes with a passport: the sensor history, the inspection and the second person who approved it. Prices are indicative and set by the society. Your order counts as paid only when the payment gateway confirms it.</p>
+  <div class="grid" id="list"></div>
+  <h2 style="font:700 20px var(--f-d);margin-top:34px">Your orders</h2><div id="orders"></div>
+</div>
+<div class="modal" id="payM"><div class="card box" id="payBox"></div></div>
+<script type="module">
+import { apply, langSelect, setLang } from '/js/i18n.js';
+import { el, $, $$, api, toast, idem, inr } from '/js/core.js';
+apply(); $('#langSlot').appendChild(langSelect('lang'));
+const q = new URLSearchParams(location.search);
+if (q.get('demo')) { const c = await api('config'); if (c.demo_buyer_link) location.replace(c.demo_buyer_link); }
+const tok = location.pathname.startsWith('/b/') ? location.pathname.split('/')[2] : null;
+const me = tok ? null : (await api('auth/me').catch(() => ({ user: null }))).user;
+if (!tok && (!me || me.role !== 'BUYER')) { location.replace('/signin.html?next=/buyer.html'); }
+const A = {
+  load: () => tok ? api('b/' + tok) : api('market').then(m => ({ buyer: { name: me.name, kind: 'buyer', area: '', synthetic: 1 }, listings: m.listings, orders: m.orders })),
+  order: (listing_id, kg) => tok ? api(`b/${tok}/order`, { body: { listing_id, kg, idem: idem() } }) : api('orders', { body: { listing_id, kg, idem: idem() } }),
+  pay: (order_id, simulate) => tok ? api(`b/${tok}/pay`, { body: { order_id, simulate } }) : api(`orders/${order_id}/pay`, { body: {} }),
+};
+let D = await A.load();
+if (tok && D.buyer.lang && !localStorage.getItem('compostiq_lang')) setLang(D.buyer.lang);
+function render() {
+  const b = D.buyer;
+  $('#who').replaceChildren(`${b.name} · ${b.kind}${b.area ? ' · ' + b.area : ''} `, b.synthetic ? el('span', { class: 'demo-tag', text: 'DEMO BUYER' }) : '', tok ? ' · private link (no account needed)' : '');
+  $('#list').replaceChildren(...(D.listings.length ? D.listings.map(l => {
+    let kg = Math.min(l.kg_listed, Math.max(1, Math.round(l.kg_listed / 2)));
+    const n = el('input', { class: 'inp', type: 'number', min: 1, max: l.kg_listed, step: 0.5, value: kg });
+    const rng = el('input', { type: 'range', min: 1, max: l.kg_listed, step: 0.5, value: kg, style: { width: '100%', accentColor: 'var(--neon)' } });
+    const tot = el('div', { class: 'tot' });
+    const sync = v => { kg = Math.max(1, Math.min(l.kg_listed, +v || 1)); n.value = kg; rng.value = kg; tot.textContent = `${kg} kg × ₹${l.price_per_kg} = ${inr(kg * l.price_per_kg, 2)} · about ${Math.ceil(kg / (l.bag_kg || 5))} bag(s)`; };
+    n.oninput = () => sync(n.value); rng.oninput = () => sync(rng.value); sync(kg);
+    return el('div', { class: 'card lst' }, el('div', { class: 'top' }, el('div', {}, el('div', { class: 'k', text: `${l.lot} · grade ${l.grade}` }), el('h3', { text: l.society }), el('div', { class: 'mut sm', text: `${l.area}${l.km != null ? ' · ' + l.km + ' km away' : ''} · ${l.kg_listed.toFixed(1)} kg available` })),
+      el('div', { class: 'price' }, `₹${l.price_per_kg}`, el('small', { text: '/kg' }))), el('a', { href: '/p/' + l.batch, target: '_blank', class: 'sm', text: `View batch passport ${l.batch} ↗` }),
+      el('div', { class: 'qty' }, el('button', { type: 'button', onclick: () => sync(kg - 1) }, '−'), n, el('button', { type: 'button', onclick: () => sync(kg + 1) }, '+'), el('span', { class: 'mut sm', text: 'kg' })), rng, tot,
+      el('button', { class: 'btn pri', type: 'button', onclick: async e => { e.target.disabled = true; try { const r = await A.order(l.id, kg); toast(`${r.order.code} placed - pay to confirm`); D = await A.load(); render(); payFor(r.order); } catch (x) { toast(x.message, { kind: 'bad' }); } e.target.disabled = false; } }, 'Order'));
+  }) : [el('div', { class: 'card mut', text: 'No compost listed right now. Societies list new lots after each harvest.' })]));
+  $('#orders').replaceChildren(...(D.orders.length ? D.orders.map(o => el('div', { class: 'ord' }, el('div', {}, el('b', { text: `${o.code} · ${o.kg} kg · ${inr(o.amount, 2)}` }), el('div', { class: 'mut sm', text: `${o.status}${o.receipt_no ? ' · receipt ' + o.receipt_no : ''} · ${new Date(o.created_at).toLocaleString('en-IN')}` })),
+    ['PLACED', 'CONFIRMED'].includes(o.status) ? el('button', { class: 'btn sm pri', onclick: () => payFor(o) }, 'Pay') : el('span', { class: 'pill ' + (o.status === 'CANCELLED' ? 'b-CRITICAL' : 'b-LOW'), text: o.status }))) : [el('div', { class: 'mut sm', text: 'No orders yet.' })]));
+}
+async function payFor(o) {
+  const box = $('#payBox'); $('#payM').classList.add('on');
+  box.replaceChildren(el('div', { class: 'k', text: 'PAY ' + o.code }), el('h2', { style: { font: '800 30px var(--f-d)', margin: '6px 0' }, text: inr(o.amount, 2) }), el('div', { class: 'mut sm', text: 'Starting payment…' }));
+  try {
+    const r = await A.pay(o.id);
+    box.replaceChildren(el('div', { class: 'k', text: 'PAY ' + o.code }), el('h2', { style: { font: '800 30px var(--f-d)', margin: '6px 0' }, text: inr(o.amount, 2) }),
+      el('div', { class: 'pay' }, el('div', { class: 'qr', style: { background: '#fff', padding: '8px', borderRadius: '12px' }, html: `<img src="/api/qr?d=${encodeURIComponent(r.upi)}&s=4" width="150" height="150" alt="UPI QR">` }),
+        el('div', {}, el('p', { class: 'sm', text: 'Scan with any UPI app, or tap below on a phone.' }), el('a', { class: 'btn sm', href: r.upi, text: 'Open UPI app' }),
+          r.razorpay_url ? el('a', { class: 'btn sm pri', href: r.razorpay_url, target: '_blank', text: 'Pay with Razorpay (test)' }) : el('p', { class: 'mut sm', style: { marginTop: '8px' }, text: 'Sandbox gateway: it posts a signed webhook in about a second, exactly as a real gateway would.' }))),
+      el('div', { class: 'mut sm', id: 'payState', style: { marginTop: '14px' }, text: 'Waiting for the gateway…' }), el('button', { class: 'btn sm', style: { marginTop: '10px' }, onclick: () => $('#payM').classList.remove('on') }, 'Close'));
+    for (let i = 0; i < 20; i++) {
+      await new Promise(res => setTimeout(res, 1000));
+      D = await A.load(); const o2 = D.orders.find(x => x.id === o.id);
+      if (o2 && o2.status === 'PAID') { $('#payState').replaceChildren(el('b', { style: { color: 'var(--neon)' }, text: `✓ PAID - verified by the gateway's signed webhook · receipt ${o2.receipt_no || ''}` })); render(); return; }
+    }
+    $('#payState').textContent = 'No confirmation yet - your order stays unpaid until the gateway confirms. Nothing has been marked paid.';
+  } catch (e) { box.appendChild(el('div', { class: 'notice', text: e.message })); }
+}
+$('#payM').addEventListener('click', e => { if (e.target.id === 'payM') $('#payM').classList.remove('on'); });
+render();
+</script>
+</body>
+</html>

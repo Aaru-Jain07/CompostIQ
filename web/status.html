@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System status — CompostIQ</title><link rel="icon" href="/icons/logo.svg"><link rel="stylesheet" href="/css/core.css">
+<style>body{cursor:auto}.wrap{max-width:860px;margin:0 auto;padding:30px 18px}h1{font:800 34px var(--f-d);margin:10px 0 18px}
+.r{display:grid;grid-template-columns:26px 220px 1fr 60px;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}.r b{color:var(--neon)}.r.no b{color:var(--coral)}.r code{font:500 11px var(--f-m);color:var(--mut);word-break:break-all}</style></head>
+<body><div class="wrap"><a href="/"><img src="/icons/logo.svg" width="36" height="36" alt=""></a><h1>System status</h1><div id="s" class="mut">Checking…</div></div>
+<script type="module">
+import { el, $, api } from '/js/core.js';
+async function go() { const d = await api('selftest');
+  $('#s').replaceChildren(el('p', { text: `${d.ok ? '✓ All checks passed' : '⚠ Some checks need attention'} · up ${Math.round(d.uptime_s / 60)} min · v${d.version}` }),
+    ...d.checks.map(c => el('div', { class: 'r' + (c.ok ? '' : ' no') }, el('b', { text: c.ok ? '✓' : '✗' }), el('span', { text: c.check }), el('code', { text: typeof c.detail === 'object' ? JSON.stringify(c.detail) : String(c.detail) }), el('span', { class: 'mut', text: c.ms + ' ms' })))); }
+go(); setInterval(go, 15000);
+</script></body></html>

@@ -1,0 +1,16 @@
+# Render Blueprint: New -> Blueprint -> pick this repo -> Apply. Opens with the labelled demo world.
+services:
+  - type: web
+    name: compostiq
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/selftest
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: COMPOSTIQ_GATEWAY_WEBHOOK_SECRET
+        generateValue: true
+      - key: COMPOSTIQ_DEMO_MODE
+        value: "1"
+    # Free instances are ephemeral: the demo world reloads on every restart.
+    # For persistent real data use a paid instance and mount /app/data.

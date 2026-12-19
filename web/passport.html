@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Batch passport — CompostIQ</title><meta name="theme-color" content="#040604">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/css/core.css">
+<style>
+  body{cursor:auto;background:radial-gradient(ellipse at 10% 0,rgba(124,255,107,.12),transparent 50%),#040604}
+  a,button{cursor:pointer}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 18px 80px}
+  header{display:flex;align-items:center;gap:12px}header b{font:800 20px var(--f-d)}
+  .hero{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center;margin:26px 0 18px}
+  h1{font:800 clamp(38px,7vw,72px)/1 var(--f-d);letter-spacing:-.04em}
+  .pst{display:inline-block;font:800 13px var(--f-m);letter-spacing:.2em;padding:6px 12px;border:2px solid;border-radius:8px;transform:rotate(-5deg);margin-top:10px}
+  .ok{color:var(--neon);border-color:var(--neon)}.no{color:var(--coral);border-color:var(--coral)}.est{color:var(--heat);border-color:var(--heat)}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card b.v{font:800 28px var(--f-d);display:block;margin-top:4px}
+  .tl{border-left:2px solid var(--line2);margin:10px 0 0 8px}.tl div{position:relative;padding:4px 0 10px 16px;font-size:13px}
+  .tl div::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--c,var(--neon));border:2px solid #040604}
+  .tl small{display:block;font:500 10px var(--f-m);color:var(--dim)}
+  svg.ch{width:100%;height:170px;display:block}
+  .fp{font:500 11px var(--f-m);word-break:break-all;color:var(--mut)}
+  .qr{background:#fff;padding:8px;border-radius:12px}
+  @media (max-width:760px){.g3,.g2,.hero{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a href="/"><img src="/icons/logo.svg" width="34" height="34" alt=""></a><b>Compost<span class="grad">IQ</span> · batch passport</b><span style="flex:1"></span><span id="langSlot"></span></header>
+  <div id="root"><p class="mut" style="margin-top:30px">Loading…</p></div>
+</div>
+<script type="module">
+import { apply, langSelect } from '/js/i18n.js';
+import { el, $, api } from '/js/core.js';
+apply(); $('#langSlot').appendChild(langSelect('lang'));
+const code = (location.pathname.split('/')[2] || new URLSearchParams(location.search).get('code') || '').toUpperCase();
+const fmtT = s => s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+let d;
+try { d = await api('public/batch/' + code); } catch (e) { $('#root').replaceChildren(el('div', { class: 'card', style: { marginTop: '30px' } }, el('h2', { text: 'No batch with that code' }), el('p', { class: 'mut', text: e.message }))); throw e; }
+const b = d.batch, ap = d.approval, mat = d.computed.maturity, pr = d.computed.prediction;
+const chart = (key, color, lo, hi, band) => { const pts = d.readings.filter(r => r[key] != null); if (pts.length < 2) return el('div', { class: 'mut sm', text: 'no readings' });
+  const t0 = new Date(pts[0].at).getTime(), t1 = new Date(pts[pts.length - 1].at).getTime(), X = r => (new Date(r.at).getTime() - t0) / Math.max(1, t1 - t0) * 600, Y = v => 160 - (v - lo) / (hi - lo) * 150;
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 600 170'); s.setAttribute('preserveAspectRatio', 'none'); s.classList.add('ch');
+  s.innerHTML = `${band ? `<rect x="0" width="600" y="${Y(band[1])}" height="${Y(band[0]) - Y(band[1])}" fill="rgba(124,255,107,.07)"/>` : ''}<path d="${pts.map((r, i) => `${i ? 'L' : 'M'}${X(r).toFixed(1)},${Y(r[key]).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; return s; };
+const wings = Object.entries(d.intake_kg_by_wing || {});
+const colors = { INTAKE: '#C98B5B', STAGE: '#D4FF5A', INSPECTION: '#FFB547', APPROVAL: '#D4FF5A', HARVEST: '#D4FF5A', SOLD: '#D4FF5A', RECHECK: '#4FC3F7', SPRAY: '#4FC3F7', DRY_ADD: '#C98B5B', ALERT: '#FF5A5F', PACKED: '#7CFF6B' };
+const key = d.events.filter(e => ['INTAKE_CLOSED', 'STAGE', 'SPRAY', 'DRY_ADD', 'RECHECK', 'INSPECTION', 'APPROVAL', 'HARVEST', 'PACKED', 'SOLD', 'REUSED', 'CREATED'].includes(e.kind)).reverse();
+const url = location.origin + '/p/' + b.code;
+$('#root').replaceChildren(
+  el('div', { class: 'hero' }, el('div', {}, el('div', { class: 'k', text: `${d.society.name} · ${d.society.area}, Mumbai${b.synthetic ? ' · DEMO DATA' : ''}` }), el('h1', { text: b.code }),
+    el('span', { class: 'pst ' + (b.stage === 'READY' || b.stage === 'HARVESTED' ? 'ok' : 'est'), text: b.stage === 'HARVESTED' ? 'HARVESTED' : b.stage === 'READY' ? 'APPROVED · READY' : b.stage + ' · NOT YET APPROVED' })),
+    el('div', { class: 'qr', html: `<img src="/api/qr?d=${encodeURIComponent(url)}&s=4" width="140" height="140" alt="QR code for this passport">` })),
+  el('div', { class: 'g3' }, el('div', { class: 'card' }, el('div', { class: 'k', text: 'Kitchen waste in (measured)' }), el('b', { class: 'v num', text: `${b.start_kg} kg` }), el('div', { class: 'mut sm', text: JSON.parse(b.waste_types || '[]').join(', ') })),
+    el('div', { class: 'card' }, el('div', { class: 'k', text: b.final_kg ? 'Compost out (measured)' : 'Compost out (predicted)' }), el('b', { class: 'v num', text: b.final_kg ? `${b.final_kg} kg` : `≈ ${pr.kg} kg` }), el('div', { class: 'mut sm', text: b.final_kg ? 'weighed on the load cell at harvest' : `prediction ${pr.lo}–${pr.hi} kg · not a measurement` })),
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Grade' }), el('b', { class: 'v', text: b.grade || '—' }), el('div', { class: 'mut sm', text: (d.inspections[0] && d.inspections[0].lab_report) ? 'lab report attached' : 'internal grade · not a certification' }))),
+  el('div', { class: 'g2', style: { marginTop: '12px' } },
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Approval (maker-checker)' }), el('div', { style: { margin: '8px 0' } }, el('span', { class: 'pst ' + (ap.state === 'VALID' ? 'ok' : ap.state === 'NONE' ? 'est' : 'no'), text: ap.state === 'NONE' ? 'NOT APPROVED YET' : ap.state })),
+      el('div', { class: 'mut sm', text: ap.state === 'NONE' ? 'A batch is approved only after an inspection and a second person\'s one-time code.' : `${ap.why} · ${fmtT(ap.at)}` }), ap.fingerprint ? el('div', { class: 'fp', text: 'SHA-256 ' + ap.fingerprint }) : null),
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Tamper check' }), el('div', { style: { margin: '8px 0' } }, el('span', { class: 'pst ' + (d.audit.ok ? 'ok' : 'no'), text: d.audit.ok ? 'AUDIT CHAIN INTACT' : 'CHAIN BROKEN' })),
+      el('div', { class: 'mut sm', text: `${d.audit.blocks} hash-chained audit blocks verified just now; any edit to history would break the chain.` }))),
+  el('div', { class: 'g2', style: { marginTop: '12px' } }, el('div', { class: 'card' }, el('div', { class: 'k', text: 'Core temperature (°C) · DS18B20' }), chart('temp_c', '#FF9F43', 20, 75, [55, 75]),
+    el('div', { class: 'mut sm', text: `${d.stirs} automatic stirs · hot phase shaded at ≥55 °C` })),
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Moisture (%) · capacitive probe' }), chart('moisture_pct', '#4FC3F7', 20, 80, [45, 60]), el('div', { class: 'mut sm', text: 'target band 45–60% shaded' }))),
+  el('div', { class: 'g2', style: { marginTop: '12px' } },
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Where the peels came from' }), ...wings.map(([w, kg]) => el('div', { class: 'row', style: { display: 'flex', justifyContent: 'space-between', margin: '6px 0' } }, el('span', { text: 'Wing ' + w }), el('b', { class: 'num', text: kg + ' kg' }))),
+      el('div', { class: 'k', style: { marginTop: '14px' }, text: 'Maturity at last estimate' }), el('div', { class: 'row', style: { display: 'flex', gap: '10px', alignItems: 'center', marginTop: '6px' } }, el('b', { style: { font: '800 26px var(--f-d)' }, text: mat.pct + '%' }), el('span', { class: 'pst est', text: 'ESTIMATE' })),
+      el('div', { class: 'mut sm', text: mat.band })),
+    el('div', { class: 'card' }, el('div', { class: 'k', text: 'Journey' }), el('div', { class: 'tl' }, key.slice(0, 40).map(e => { let x = {}; try { x = JSON.parse(e.detail || '{}'); } catch (y) {}
+      return el('div', { style: { '--c': colors[e.kind] || '#7CFF6B' } }, el('small', { text: fmtT(e.at) }), el('b', { text: e.kind.replace('_', ' ') + ' ' }), Object.entries(x).filter(([k, v]) => v != null && v !== '' && typeof v !== 'object').slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(' · ')); })))),
+  el('p', { class: 'mut sm', style: { marginTop: '18px' }, text: 'Personal data is never shown here. Measured values come from the load cell and probes; anything marked ESTIMATE or predicted is a calculation, not a measurement.' }));
+</script>
+</body>
+</html>

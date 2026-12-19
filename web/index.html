@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CompostIQ — Peel to soil. Proven.</title>
+<meta name="description" content="CompostIQ: an AI-powered, IoT-enabled smart dustbin and decentralised waste-to-compost platform for housing societies. Real sensor data, safe automated stirring and moisture control, explainable maturity estimates, batch passports and a circular compost marketplace.">
+<meta name="theme-color" content="#040604">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/css/core.css">
+<link rel="stylesheet" href="/css/landing.css">
+<link rel="stylesheet" href="/css/compostiq.css">
+</head>
+<body class="ledger-bg">
+<!-- HERO: God's-eye camera tour over real Mumbai (the ad plays once per tab), then the live CompostIQ Core -->
+<section class="tour" id="home" aria-label="Camera tour over Mumbai: from kitchen peels to landfill to compost"></section>
+<div class="hero-copy" id="heroCopy">
+  <div class="k" data-i18n="hero_kicker">AI + IoT smart dustbin · decentralised compost</div>
+  <h1 class="disp"><span data-i18n="hero_t1">Peel</span> <span class="g" data-i18n="hero_t2">to soil.</span> <span data-i18n="hero_t3">Proven.</span></h1>
+  <p data-i18n="hero_sub">CompostIQ turns a housing society's kitchen peels into inspected, traceable compost: a smart bin weighs and sorts every deposit, an ESP32 senses the drum every minute, stirring and watering run safely on their own, and every batch carries a passport from first peel to final sale.</p>
+  <div class="ctas"><a class="btn pri mag" href="/signin.html" data-i18n="cta_start">Enter command centre</a><a class="btn mag" href="#sense" data-i18n="cta_demo">Try to overwater it</a><a class="btn mag" href="/operator.html">📱 <span data-i18n="cta_op">Operator app</span></a></div>
+  <div class="livebar" id="livebar"></div>
+</div>
+<!-- the signature element: a live cut-away compost drum -->
+<div class="core-hero" id="coreHero" aria-label="CompostIQ Core: live 3D compost drum. Move to turn it, hover to stir, click to drop peels in.">
+  <canvas id="coreCv"></canvas>
+  <div class="clab" id="labTemp"><i></i><b>— °C</b><span>core temperature · DS18B20</span></div>
+  <div class="clab water" id="labMoist"><i></i><b>— %</b><span>moisture · capacitive</span></div>
+  <div class="clab soil" id="labWeight"><i></i><b>— kg</b><span>load cell · HX711</span></div>
+  <div class="core-hint mono">MOVE TO TURN · HOVER TO STIR · CLICK TO DROP PEELS</div>
+  <div class="core-src mono" id="coreSrc">connecting to the pilot unit…</div>
+</div>
+<div class="scrollcue" id="cue"><span></span>Scroll</div>
+
+<header class="nav" id="nav">
+  <a class="logo mag" href="#home" aria-label="CompostIQ home"><img src="/icons/logo.svg" width="32" height="32" alt=""><span class="disp">Compost<span class="g">IQ</span></span></a>
+  <nav class="links" aria-label="Primary">
+    <a href="#home" data-i18n="nav_home">Home</a><a href="#features" data-i18n="nav_features">Features</a><a href="#how" data-i18n="nav_how">How it works</a><a href="#faq" data-i18n="nav_faq">FAQ</a>
+  </nav>
+  <span class="sp"></span><span id="langSlot"></span>
+  <button class="snd mag" id="sndBtn" aria-label="Sound on/off" aria-pressed="true">♪</button>
+  <a class="btn pri sm mag" href="/signin.html" data-i18n="nav_signin">Sign in</a>
+</header>
+<div class="progress" aria-hidden="true"><i id="prog"></i></div>
+
+<main>
+  <!-- 01 the problem -->
+  <section class="sec" id="problem">
+    <div class="wrap">
+      <div class="tag"><b>01</b> <span data-i18n="act1_t">Mumbai buries its peels</span></div>
+      <h2 class="disp hx" data-scramble>Mumbai buries its peels</h2>
+      <p class="lead">The city produces about <b class="num">6,500 tonnes</b> of waste every day and <b class="num">72.6%</b> of it is wet, mostly kitchen scraps. Almost all of it rides to Kanjurmarg and Deonar, where it rots and releases methane. Housing societies are supposed to compost on site, but most can't prove they do, or don't do it well.</p>
+      <div class="two">
+        <div class="ticker card hot" data-anim>
+          <div class="k">Since you opened this page, Mumbai produced</div>
+          <div class="tick-n disp num" id="wetKg">0</div>
+          <div class="k">kg of wet waste <span class="mut">(72.6% × 6,500 t/day, live)</span></div>
+          <div class="truck" aria-hidden="true"><span id="truckFill"></span></div>
+          <div class="mut sm" id="truckTxt">filling the next 1-tonne tipper…</div>
+        </div>
+        <div class="facts" data-anim="stagger">
+          <div class="fact"><b class="disp num">784 / 2,609</b><span>bulk-generator sites that actually process wet waste on site</span><a href="https://www.freepressjournal.in/amp/mumbai/mumbai-news-bmc-makes-sanitary-waste-collection-mandatory-for-bulk-waste-generators-202-tonnes-collected-since-may" target="_blank" rel="noopener">Free Press Journal</a></div>
+          <div class="fact"><b class="disp num">100 kg/day</b><span>wet waste above which a society must compost on site (or exceed 20,000 m²)</span><a href="https://www.freepressjournal.in/amp/mumbai/mumbai-bmc-revisits-solid-waste-bylaws-to-impose-user-fee-enforce-fines-on-bulk-waste-generators" target="_blank" rel="noopener">BMC rule, via FPJ</a></div>
+          <div class="fact"><b class="disp num">4.9 t/hour</b><span>average methane plume measured over the Kanjurmarg landfill</span><a href="https://www.newslaundry.com/2026/06/29/how-mumbais-poor-waste-segregation-contributes-to-methane-emission-spikes" target="_blank" rel="noopener">IndiaSpend / Newslaundry</a></div>
+          <div class="fact"><b class="disp num">0</b><span>batch records, sensor logs or buyers most society compost pits can show today</span><span class="mut">what CompostIQ changes</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 the smart bin -->
+  <section class="sec" id="bin">
+    <div class="wrap">
+      <div class="tag"><b>02</b> <span data-i18n="act2_t">A bin that sorts and weighs</span></div>
+      <h2 class="disp hx" data-scramble>A bin that sorts and weighs</h2>
+      <p class="lead">Wet and dry waste go into separate bins. Only suitable organics reach the drum. Every deposit is weighed by a load cell and logged to a wing and a batch. Try it: drag each item to the drum, or tap it.</p>
+      <div class="sorter" id="sorter" data-anim>
+        <div class="tray" id="tray" aria-label="Items to sort"></div>
+        <div class="bins">
+          <div class="bin wet" id="binWet" data-hot><div class="lid"></div><div class="binbody"><div class="fill" id="wetFill"></div></div><div class="k">WET → DRUM</div><div class="lc mono" id="loadcell">0.00 kg</div></div>
+          <div class="bin dry" id="binDry"><div class="lid"></div><div class="binbody"><div class="fill" id="dryFill"></div></div><div class="k">REJECTED (kept out)</div><div class="lc mono" id="rejTxt">0 items</div></div>
+        </div>
+        <div class="verdict" id="sortMsg" aria-live="polite">Drag a peel into the wet bin.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 sensed + stirred safely -->
+  <section class="sec" id="sense">
+    <div class="wrap">
+      <div class="tag"><b>03</b> <span data-i18n="act3_t">Sensed every minute, stirred safely</span></div>
+      <h2 class="disp hx" data-scramble>Sensed every minute. Stirred safely. Never overwatered.</h2>
+      <p class="lead">An ESP32 reads a waterproof DS18B20 probe, a capacitive moisture probe and a load cell with an HX711, then sends signed readings over Wi-Fi by HTTP or MQTT. The rules engine suggests stirring, a measured water spray, or dry leaves. Every motor or pump command must pass safety checks, on the server and again on the device.</p>
+      <div class="two">
+        <div class="card hot livecard" data-anim>
+          <div class="row"><div class="k">LIVE · pilot unit <span id="liveUnit">U01</span></div><span class="pill" id="liveMode">SIM</span></div>
+          <div class="gauges">
+            <div class="g1"><b class="disp num" id="lvT">—</b><span>°C core</span><em id="lvPhase"></em></div>
+            <div class="g1 water"><b class="disp num" id="lvM">—</b><span>% moisture</span><em id="lvMs"></em></div>
+            <div class="g1 soil"><b class="disp num" id="lvW">—</b><span>kg in drum</span><em id="lvB"></em></div>
+          </div>
+          <svg class="spark" id="spark" viewBox="0 0 600 150" preserveAspectRatio="none" aria-label="Temperature and moisture, last 36 hours"></svg>
+          <div class="legend mono"><span class="lt">— temperature</span><span class="lm">— moisture</span><span class="mut" id="lvStir"></span></div>
+        </div>
+        <div class="card lab" data-anim>
+          <div class="k">Try to break it — these checks run on every command</div>
+          <div class="ctl"><label class="k" for="ilM">Drum moisture <output id="ilMo">58</output>%</label><input type="range" id="ilM" min="20" max="80" value="58"></div>
+          <div class="ctl"><label class="k" for="ilA">Water to spray <output id="ilAo">300</output> ml</label><input type="range" id="ilA" min="50" max="900" step="50" value="300"></div>
+          <div class="toggles">
+            <button type="button" class="tgl" id="ilLid" aria-pressed="false">Lid open</button>
+            <button type="button" class="tgl" id="ilStale" aria-pressed="false">Sensor silent for 1 h</button>
+            <button type="button" class="tgl" id="ilOff" aria-pressed="false">Unit offline</button>
+          </div>
+          <div class="ctas"><button class="btn pri mag" id="ilSpray" type="button">💧 Spray water</button><button class="btn mag" id="ilStir" type="button">⟳ Stir now</button></div>
+          <div class="valve" aria-hidden="true"><span class="vpipe"></span><span class="tap" id="valve"></span><span class="drops" id="drops"></span></div>
+          <div id="ilOut" class="checks" aria-live="polite"></div>
+          <p class="mut sm" id="ilRec"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 maturity + maker-checker -->
+  <section class="sec" id="ripen">
+    <div class="wrap">
+      <div class="tag"><b>04</b> <span data-i18n="act4_t">Ready only when a second person agrees</span></div>
+      <h2 class="disp hx" data-scramble>Ready only when a second person agrees</h2>
+      <p class="lead">From the sensor history, CompostIQ estimates how mature a batch is and lists the reasons. It is always labelled as an estimate. A batch becomes <b>Ready for Harvest</b> only after an inspection is recorded and a <b>different person</b> approves it with a one-time code. The database itself refuses any other route.</p>
+      <div class="two">
+        <div class="card" data-anim>
+          <div class="ctl"><label class="k" for="mtA">Batch age <output id="mtAo">24</output> days</label><input type="range" id="mtA" min="1" max="45" value="24"></div>
+          <div class="ctl"><label class="k" for="mtH">Hours above 55 °C <output id="mtHo">80</output> h</label><input type="range" id="mtH" min="0" max="120" value="80"></div>
+          <div class="ctl"><label class="k" for="mtT">Core vs ambient (last 48 h) <output id="mtTo">+6</output> °C</label><input type="range" id="mtT" min="0" max="30" value="6"></div>
+          <div class="ctl"><label class="k" for="mtL">Weight lost since intake <output id="mtLo">48</output>%</label><input type="range" id="mtL" min="0" max="75" value="48"></div>
+          <div class="toggles"><button type="button" class="tgl" id="mtR" aria-pressed="false">Re-heated after turning</button></div>
+        </div>
+        <div class="card hot matcard" data-anim>
+          <div class="matg"><svg viewBox="0 0 220 130" id="matG"><path d="M20 115 A90 90 0 0 1 200 115" class="trk"/><path d="M20 115 A90 90 0 0 1 200 115" class="val" id="matArc"/></svg>
+            <div class="matn"><b class="disp num" id="matN">—</b><span id="matBand"></span></div><span class="stamp-est">ESTIMATE</span></div>
+          <div id="matF" class="mbars"></div>
+          <div class="mc"><div class="sig"><span>Inspector</span><b>Ravi P.</b><i>✓ PASS · grade A</i></div><div class="sig"><span>Approver</span><b>Sunita G.</b><i>✓ one-time code</i></div>
+            <div class="sig bad"><span>Approver = inspector?</span><b>Refused</b><i>MAKER_CHECKER</i></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 passport + marketplace -->
+  <section class="sec" id="sold">
+    <div class="wrap">
+      <div class="tag"><b>05</b> <span data-i18n="act5_t">Back to the soil — and paid for</span></div>
+      <h2 class="disp hx" data-scramble>Back to the soil, and paid for</h2>
+      <p class="lead">Each harvested batch is weighed on the load cell (measured, not predicted), packed into lots and either reused in the society garden or listed for sale. CompostIQ suggests nearby buyers and an indicative price, and an order counts as paid only after a signed gateway confirmation arrives. The QR code on every bag opens the batch passport.</p>
+      <div class="three">
+        <div class="card passcard" data-anim><div class="k">Batch passport</div><div class="pqr" id="passQr"></div><div id="passTxt" class="mut sm"></div><a class="btn sm mag" id="passLink" href="/p/MT-0004">Open a real passport →</a></div>
+        <div class="card" data-anim><div class="k">Buyers matched for the latest lot</div><div id="matchList" class="mlist"></div><p class="mut sm">Indicative prices from a configurable table, not live market quotes.</p></div>
+        <div class="card receipt2" data-anim="receipt"><div class="k">Webhook → paid (never before)</div><div class="rcpt mono" id="rcpt"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec story" id="story" aria-labelledby="storyH">
+    <div class="wrap"><div class="tag"><b>06</b> One batch's journey · scroll</div>
+      <h2 class="disp" id="storyH">Follow one batch across real Mumbai</h2>
+      <p class="lead">A 3D satellite view of Mumbai, with buildings at their real heights, stays pinned while you scroll. Landfill heat, the pilot society's wings, the live drum, the buyers it sells to, then every society on the platform.</p></div>
+    <div class="story-in">
+      <div class="story-stage"><div id="storyMap" class="story-map" aria-hidden="true"></div><div class="story-hud mono" id="storyHud" aria-live="polite"></div><div class="story-dots" id="storyDots"></div></div>
+      <div class="story-steps">
+        <article class="sch" data-c="0"><span class="pn">01 · TODAY</span><h3>Peels ride to the landfill</h3><p>Wet waste travels across the city to Kanjurmarg and Deonar. The red heat is where it ends up: rotting, smoking, releasing methane.</p></article>
+        <article class="sch" data-c="1"><span class="pn">02 · ONE SOCIETY</span><h3>A 168-flat society in Powai runs the pilot</h3><p>One CompostIQ unit, a 60-litre stirred drum plus a curing tray, sits in the society compound. These are the real towers, from OpenStreetMap.</p></article>
+        <article class="sch" data-c="2"><span class="pn">03 · SORTED</span><h3>Each wing feeds the drum</h3><p>Wing bins A to D feed the drum. The load cell weighs every deposit, plastic is removed at the bin, and the wing is logged so the next reminder goes to the right people.</p></article>
+        <article class="sch" data-c="3"><span class="pn">04 · SENSED + STIRRED</span><h3>The drum, live</h3><p>The column's colour is the current core temperature. CompostIQ reads the drum every minute, stirs it every 6 hours, and sprays water only when the checks allow.</p></article>
+        <article class="sch" data-c="4"><span class="pn">05 · APPROVED</span><h3>Inspected and approved by two people</h3><p>An inspection plus a second person's one-time code turns curing compost into a Ready batch with a SHA-256 fingerprint. If the record changes later, the approval shows as outdated.</p></article>
+        <article class="sch" data-c="5"><span class="pn">06 · SOLD NEARBY</span><h3>Matched to nurseries and gardeners</h3><p>Buyers are ranked by distance, demand, the grade they need and the price they pay. Each arc is a real order in the demo world.</p></article>
+        <article class="sch" data-c="6"><span class="pn">07 · SCALE</span><h3>Every society, one platform</h3><p>Column height is the waste each society has processed. One unit becomes many, with the same rules, the same audit chain and one marketplace.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="features">
+    <div class="wrap">
+      <div class="tag"><b>07</b> <span data-i18n="nav_features">Features</span></div>
+      <h2 class="disp hx" data-scramble>Every requirement in the brief, and the extras that make it trustworthy</h2>
+      <div class="feats" id="feats" data-anim="stagger"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="wrap">
+      <div class="tag"><b>08</b> <span data-i18n="nav_how">How it works</span></div>
+      <h2 class="disp hx" data-scramble>From kitchen peel to verified sale</h2>
+      <div class="pipe" id="pipe" data-anim="stagger"></div>
+      <div class="two">
+        <div class="card" data-anim><div class="k">The physical unit (bill of materials, ≈ ₹6,900)</div><table class="bom" id="bom"></table><a class="btn sm mag" href="/firmware/compostiq_unit/compostiq_unit.ino" target="_blank">ESP32 firmware (.ino) →</a></div>
+        <div class="card" data-anim><div class="k">Pilot → many societies</div><div class="mroll" id="roll"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="tag"><b>09</b> <span data-i18n="nav_faq">FAQ</span></div>
+      <h2 class="disp hx" data-scramble>Questions judges ask</h2>
+      <div class="faq" id="faqList"></div>
+    </div>
+  </section>
+  <footer class="foot">
+    <div class="wrap">
+      <div class="fl"><img src="/icons/logo.svg" width="40" height="40" alt=""><div><b class="disp">Compost<span class="g">IQ</span></b><div class="mut sm">Peel to soil. Proven. · Team <b>Table For Two</b>: Aaradhya Jain &amp; Aaditya Kore · DJ Sanghvi College of Engineering, Mumbai</div></div></div>
+      <div class="flinks"><a href="/guide.html">User guide</a><a href="/status.html">System status</a><a href="/operator.html">Operator app</a><a href="#" id="buyerDemo">Buyer link (demo)</a><a href="/credits">Photo credits</a></div>
+      <p class="mut sm">Demo data is labelled DEMO: invented societies and buyers at real Mumbai localities. Simulated readings are marked SIM. A real ESP32 marks its unit REAL.</p>
+    </div>
+  </footer>
+</main>
+<script type="module" src="/js/landing.js"></script>
+</body>
+</html>

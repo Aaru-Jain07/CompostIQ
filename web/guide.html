@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>User guide — CompostIQ</title><link rel="icon" href="/icons/logo.svg"><link rel="stylesheet" href="/css/core.css">
+<style>body{cursor:auto}.wrap{max-width:860px;margin:0 auto;padding:30px 18px 80px}h1{font:800 38px var(--f-d);margin:12px 0}h2{font:700 20px var(--f-d);margin:28px 0 8px;color:var(--neon)}
+p,li{color:#cfe0c6;font-size:15px;line-height:1.7}ol,ul{margin-left:22px}code{font:500 13px var(--f-m);color:var(--lime)}.card{margin:12px 0}</style></head>
+<body><div class="wrap">
+<a href="/"><img src="/icons/logo.svg" width="40" height="40" alt=""></a>
+<h1>CompostIQ user guide</h1><p>CompostIQ connects one physical smart dustbin and composting unit in a housing society to a command centre, an operator phone app, a buyer marketplace and a public passport for every batch.</p>
+<div class="card"><b>Judge's 5-minute tour</b><ol>
+<li>Open the landing page and watch the ad, or skip it. Move your cursor over the 3D drum: it shows the pilot unit's live readings.</li>
+<li>Scroll to <b>03</b>. Push moisture above 55% and press <b>Spray</b>: the safety checks refuse it. Try <b>Lid open</b>, then <b>Stir</b>.</li>
+<li>Sign in as <code>operator@compostiq.demo</code> / <code>Compost@2026</code>. On <b>Control</b>, press <b>☀ Dry spell</b> and watch the moisture fall, then the alert, the automatic spray and the re-check.</li>
+<li>Open <b>Batches → MT-0005</b> (curing). Read why the maturity estimate is what it is, then record an inspection under <b>Quality</b> and request approval.</li>
+<li>Sign in as <code>operator2@compostiq.demo</code>, open <b>Quality</b>, get the one-time code and approve. The batch becomes Ready, with a SHA-256 fingerprint. The first operator cannot approve their own batch.</li>
+<li>Harvest <b>MT-0004</b> on the load cell, pack it, list it, then open the buyer link (footer → <i>Buyer link (demo)</i>), order and pay. The order turns PAID only after the signed webhook arrives.</li>
+<li>Scan the QR code on <code>/p/MT-0004</code>: the public passport.</li></ol></div>
+<h2>Roles</h2><ul><li><b>Society admin</b>: everything in their society, plus listing compost, adding buyers and people, and approving harvests.</li><li><b>Operator</b>: sensors, stirring and watering (through the safety checks), intake, notes, inspections and harvest. Uses the phone app.</li>
+<li><b>Buyer</b>: open listings, their own orders and passports. Can also order through a private link without an account.</li><li><b>Platform admin</b>: all societies, the fleet map and the audit log.</li></ul>
+<h2>The rules that never bend</h2><ul><li>A batch reaches <b>READY</b> only through a passing inspection plus a different person's approval. A database trigger enforces this.</li>
+<li><b>HARVESTED</b> needs a measured final weight. Predicted output is always shown separately and labelled PREDICTED.</li>
+<li>A motor or pump command must pass the safety checks on the server and again on the ESP32.</li>
+<li>An order is <b>PAID</b> only after a signed gateway webhook with the right amount and an event ID not seen before.</li>
+<li>Maturity, CO₂e and landfill-diversion figures are labelled <b>ESTIMATE</b> everywhere.</li></ul>
+<h2>Connecting real hardware</h2><p>See <a href="/firmware/compostiq_unit/README.md">firmware/compostiq_unit/README.md</a> for wiring (DS18B20, capacitive moisture, HX711 load cell, relays, lid switch, motor current) and flashing. Signed readings switch a unit from SIM to REAL. To test without hardware: <code>python tools/device_sim.py --unit U03</code>.</p>
+<h2>Running it</h2><p><code>python dev_server.py</code> (add <code>--reset</code> to rebuild the demo world, or <code>--phone</code> so a phone or ESP32 on your Wi-Fi can reach it). Status: <a href="/status.html">/status.html</a>.</p>
+</div></body></html>

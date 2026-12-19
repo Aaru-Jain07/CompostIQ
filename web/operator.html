@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CompostIQ · Operator</title><meta name="theme-color" content="#040604">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/css/core.css">
+<style>
+  html{height:100%;overflow:hidden}
+  body{height:100%;overflow:hidden;cursor:auto;background:radial-gradient(circle at 50% 0,#13210f,#040604 60%)}
+  button{cursor:pointer}
+  .frame{height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;background:#060a05;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  @media (min-width:700px){body{display:grid;place-items:center}.frame{height:min(880px,94vh);width:420px;border-radius:38px;border:10px solid #111a0f;box-shadow:0 40px 90px -30px rgba(124,255,107,.35),0 0 0 1px var(--line2);overflow:hidden}}
+  .top{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .top b{font:800 17px var(--f-d)}.top .sp{flex:1}
+  .sync{font:700 10px var(--f-m);letter-spacing:.1em;padding:3px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--neon)}
+  .sync.off{color:var(--yellow);border-color:rgba(255,181,71,.5)}
+  .scroll{flex:1;overflow-y:auto;padding:14px 14px 90px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .g{padding:12px 10px;border-radius:16px;background:rgba(255,159,67,.07);border:1px solid rgba(255,159,67,.25)}
+  .g b{font:800 24px var(--f-d);color:var(--heat);display:block;line-height:1}.g span{font:600 9.5px var(--f-m);letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
+  .g.w{background:rgba(79,195,247,.07);border-color:rgba(79,195,247,.3)}.g.w b{color:var(--water)}.g.s{background:rgba(201,139,91,.07);border-color:rgba(201,139,91,.3)}.g.s b{color:#C98B5B}
+  h3{font:700 15px var(--f-d);margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}
+  h3 small{font:500 10px var(--f-m);color:var(--mut);letter-spacing:.08em}
+  .task{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--panel);margin-bottom:8px;animation:rise .4s var(--ease) both}
+  .task .i{font-size:22px;text-align:center}.task b{font-size:14px;display:block}.task p{font-size:11.5px;color:var(--mut)}
+  .task.u{border-color:rgba(255,90,95,.45)}
+  .big{padding:12px 14px;border-radius:14px;background:var(--neon);color:#071203;font:700 13px var(--f-b);border:0}
+  .wings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .wings button{padding:14px 0;border-radius:14px;border:1px solid var(--line2);font:800 18px var(--f-d);color:var(--mut)}
+  .wings button.on{background:rgba(124,255,107,.15);border-color:var(--neon);color:var(--neon)}
+  .kg{display:flex;gap:8px;margin-top:8px}.kg input{flex:1;font:700 22px var(--f-d);text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{padding:7px 11px;border-radius:99px;border:1px solid var(--line2);font:600 12px var(--f-b);color:var(--mut)}
+  .chips button.on{border-color:var(--coral);color:var(--coral)}
+  .card2{padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--panel)}
+  .mic{width:56px;height:56px;border-radius:50%;border:2px solid var(--neon);font-size:22px;color:var(--neon);flex:none}
+  .mic.rec{background:var(--coral);border-color:var(--coral);color:#fff;animation:pulse2 1s infinite}
+  @keyframes pulse2{50%{transform:scale(1.08)}}
+  .obs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .q{font:500 11px var(--f-m);color:var(--mut);margin-top:6px}
+  .tabbar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:10px 6px 14px;background:rgba(4,6,4,.96);border-top:1px solid var(--line)}
+  .frame{position:relative}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 10px var(--f-m);color:var(--mut);letter-spacing:.06em}
+  .tabbar button span{font-size:19px}.tabbar button.on{color:var(--neon)}
+  .pane{display:none}.pane.on{display:block;animation:rise .35s var(--ease)}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .ck{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px}.ck input{width:20px;height:20px;accent-color:var(--neon)}
+  .toasts{bottom:84px!important}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="top"><img src="/icons/logo.svg" width="28" height="28" alt=""><b>CompostIQ</b><span class="mut sm" id="unitTxt">…</span><span class="sp"></span><span class="sync" id="sync">SYNCED</span><span id="langSlot"></span></div>
+  <div class="scroll" id="scroll">
+    <section class="pane on" id="p-today">
+      <div class="g3"><div class="g"><b id="gT">—</b><span>°C core</span></div><div class="g w"><b id="gM">—</b><span>% moisture</span></div><div class="g s"><b id="gW">—</b><span>kg drum</span></div></div>
+      <div class="q" id="liveQ"></div>
+      <h3>Today's tasks <small id="taskN"></small></h3><div id="tasks"></div>
+      <h3>Quick actions</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="big" data-a="STIR">⟳ Stir</button><button class="big" data-a="SPRAY" style="background:var(--water)">💧 Spray 200 ml</button><button class="big" data-a="DRY_ADD" style="background:#C98B5B">🍂 Added 1 kg dry</button></div>
+    </section>
+    <section class="pane" id="p-weigh">
+      <h3>Weigh a deposit <small id="batchTxt"></small></h3>
+      <div class="wings" id="wings"></div>
+      <div class="kg"><input class="inp" id="kg" type="number" inputmode="decimal" step="0.05" min="0.05" max="60" placeholder="kg"><button class="big" id="useLc">Load cell</button></div>
+      <div class="q">Contaminants you removed at the bin (kept out of compost):</div>
+      <div class="chips" id="cont"></div>
+      <div class="kg"><input class="inp" id="rej" type="number" inputmode="decimal" step="0.05" min="0" placeholder="removed kg (0)"></div>
+      <button class="big" id="addDep" style="width:100%;margin-top:12px;padding:16px">＋ Record deposit</button>
+      <div class="q" id="queueTxt"></div>
+      <h3>Recent</h3><div id="recent"></div>
+    </section>
+    <section class="pane" id="p-note">
+      <h3>Tell CompostIQ what you see</h3>
+      <div class="card2"><div style="display:flex;gap:10px;align-items:center"><button class="mic" id="mic">🎙</button><div class="mut sm">Speak or type in your language. For example: “खाद बहुत गीला है”, “कंपोस्ट कोरडे झाले आहे”, “drum me keede”.</div></div>
+        <textarea class="inp" id="note" style="margin-top:10px;min-height:80px"></textarea><button class="big" id="sendNote" style="margin-top:8px">Analyse</button><div id="noteOut"></div></div>
+    </section>
+    <section class="pane" id="p-inspect">
+      <h3>Inspect curing batch <small id="cureTxt"></small></h3>
+      <div class="card2" id="ckList"></div>
+      <div class="kg"><input class="inp" id="ph" type="number" step="0.1" placeholder="pH (optional)"><input class="inp" id="germ" type="number" placeholder="germination % (opt.)"></div>
+      <button class="big" id="saveInsp" style="width:100%;margin-top:10px;padding:14px">Save inspection</button>
+      <div id="inspOut" class="q"></div>
+    </section>
+  </div>
+  <nav class="tabbar"><button class="on" data-p="today"><span>◉</span>TODAY</button><button data-p="weigh"><span>⚖</span>WEIGH</button><button data-p="note"><span>🎙</span>NOTE</button><button data-p="inspect"><span>✓</span>INSPECT</button><button data-p="cc"><span>⌂</span>CENTRE</button></nav>
+</div>
+<script type="module">
+import { apply, langSelect, lang } from '/js/i18n.js';
+import { el, $, $$, api, toast, idem, voiceInput } from '/js/core.js';
+apply(); $('#langSlot').appendChild(langSelect('lang'));
+const me = await api('auth/me').catch(() => ({ user: null }));
+if (!me.user) location.replace('/signin.html?next=/operator.html');
+let U = null, B = null, CB = null, wing = 'A';
+const picked = new Set();
+const Q = JSON.parse(localStorage.getItem('compostiq_q') || '[]');     // offline outbox: deposits survive no signal + refresh
+const saveQ = () => { localStorage.setItem('compostiq_q', JSON.stringify(Q)); $('#sync').textContent = Q.length ? `OFFLINE · ${Q.length} QUEUED` : 'SYNCED'; $('#sync').classList.toggle('off', !!Q.length); $('#queueTxt').textContent = Q.length ? `${Q.length} deposit(s) waiting for signal - they sync automatically, never twice (idempotency keys).` : ''; };
+saveQ();
+$$('.tabbar button').forEach(b => b.onclick = () => { if (b.dataset.p === 'cc') return location.href = '/app.html?desk=1'; $$('.tabbar button').forEach(x => x.classList.toggle('on', x === b)); $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.p)); });
+$('#wings').replaceChildren(...['A', 'B', 'C', 'D'].map(w => el('button', { class: w === wing ? 'on' : '', type: 'button', onclick: e => { wing = w; $$('#wings button').forEach(x => x.classList.toggle('on', x === e.currentTarget)); } }, w)));
+$('#cont').replaceChildren(...['plastic', 'glass', 'metal', 'foil', 'sanitary'].map(c => el('button', { type: 'button', onclick: e => { picked.has(c) ? picked.delete(c) : picked.add(c); e.currentTarget.classList.toggle('on'); } }, c)));
+async function load() {
+  const o = await api('overview');
+  U = o.units[0]; if (!U) return;
+  B = U.active_batch; CB = U.curing_batch;
+  $('#unitTxt').textContent = `${U.id} · ${U.area}`; $('#sync').title = `${U.connectivity} · ${U.data_mode}`;
+  const d = U.drum || {};
+  $('#gT').textContent = d.temp_c ?? '—'; $('#gM').textContent = d.moisture_pct ?? '—'; $('#gW').textContent = d.weight_kg ?? '—';
+  $('#liveQ').textContent = `${U.connectivity} · ${U.data_mode} · ${B ? B.code + ' · ' + B.start_kg.toFixed(1) + ' kg in' : 'no active batch'} · last stir ${U.minutes_since_stir != null ? (U.minutes_since_stir / 60).toFixed(1) + ' h ago' : '—'}`;
+  $('#batchTxt').textContent = B ? `${B.code} · intake ${B.intake_closed_at ? 'closed' : 'open'}` : 'no active batch';
+  $('#cureTxt').textContent = CB ? `${CB.code} · est. ${CB.maturity ?? '—'}%` : 'none curing';
+  const r = await api('recommend?unit=' + U.id);
+  const tasks = r.recommendations;
+  $('#taskN').textContent = tasks.length ? `${tasks.length} to do` : 'all clear';
+  $('#tasks').replaceChildren(...(tasks.length ? tasks.map(t => el('div', { class: 'task' + (t.priority <= 1 ? ' u' : '') }, el('span', { class: 'i', text: { SPRAY: '💧', DRY_ADD: '🍂', STIR: '⟳', AIRFLOW: '🌬', INSPECT: '🔎' }[t.action] || '•' }),
+    el('div', {}, el('b', { text: t.title }), el('p', { text: t.reason })), ['STIR', 'SPRAY', 'DRY_ADD', 'AIRFLOW'].includes(t.action) ? el('button', { class: 'big', type: 'button', onclick: () => doAct(t.action, t.amount, t.title) }, 'Done') : el('span'))) :
+    [el('div', { class: 'task' }, el('span', { class: 'i', text: '✓' }), el('div', {}, el('b', { text: 'Drum is within limits' }), el('p', { text: 'Stirring runs on schedule. You will get a task the moment a reading needs you.' })), el('span'))]));
+  if (B) { const bd = await api('batches/' + B.id); $('#recent').replaceChildren(...bd.intakes.slice(-6).reverse().map(i => el('div', { class: 'task' }, el('span', { class: 'i', text: '⚖' }), el('div', {}, el('b', { text: `Wing ${i.wing} · ${i.accepted_kg} kg` }), el('p', { text: `${new Date(i.at).toLocaleTimeString('en-IN')} · ${i.waste_type}${i.rejected_kg ? ' · removed ' + i.rejected_kg + ' kg' : ''}` })), el('span')))); }
+  const s = await api('settings');
+  $('#ckList').replaceChildren(...s.checks.filter(c => c[2]).map(([k, l]) => el('label', { class: 'ck' }, el('input', { type: 'checkbox', 'data-k': k }), l)));
+}
+async function doAct(kind, amount, reason) {
+  try { const r = await api('actions', { body: { unit_id: U.id, kind, amount, reason, idem: idem() } });
+    toast(r.action && r.action.status === 'REFUSED' ? 'Refused: ' + r.lock.checks.filter(c => !c.ok).map(c => c.why).join('; ') : `${kind} ${r.action.status === 'MANUAL_DONE' ? 'logged - moisture re-check in 2 min' : 'sent to the unit'}`, { kind: r.action && r.action.status === 'REFUSED' ? 'bad' : '' });
+    load(); } catch (e) { toast(e.message, { kind: 'bad' }); }
+}
+$$('[data-a]').forEach(b => b.onclick = () => doAct(b.dataset.a, b.dataset.a === 'SPRAY' ? 200 : b.dataset.a === 'DRY_ADD' ? 1 : 45, 'operator app'));
+$('#useLc').onclick = () => { const w = U && U.drum && U.drum.weight_kg; toast(w ? `Load cell reads ${w} kg in the drum - enter the deposit difference, or weigh the bucket on the bin scale` : 'No load-cell reading'); };
+async function flush() {
+  while (Q.length) { const it = Q[0]; try { await api(`batches/${it.batch}/intake`, { body: it.body }); Q.shift(); saveQ(); } catch (e) { if (e.status && e.status < 500) { Q.shift(); saveQ(); toast('Dropped: ' + e.message, { kind: 'bad' }); } else return; } }
+}
+$('#addDep').onclick = async () => {
+  if (!B) return toast('No active batch - start one in the command centre', { kind: 'bad' });
+  const body = { kg: +$('#kg').value, rejected_kg: +($('#rej').value || 0), contaminants: [...picked], wing, source: 'MANUAL', idem: idem() };
+  if (!(body.kg > 0)) return toast('Enter the weight in kg', { kind: 'bad' });
+  Q.push({ batch: B.id, body }); saveQ(); $('#kg').value = ''; $('#rej').value = '';
+  await flush(); if (!Q.length) toast(`Wing ${wing}: ${body.kg} kg recorded`); load();
+};
+addEventListener('online', flush); setInterval(flush, 8000);
+const v = voiceInput((txt, fin) => { $('#note').value = txt; if (fin) sendNote(); }, on => $('#mic').classList.toggle('rec', on));
+$('#mic').onclick = () => { if (!v) return toast('Voice needs Chrome / Edge - type instead'); $('#mic').classList.contains('rec') ? v.stop() : v.start(); };
+async function sendNote() {
+  if (!$('#note').value.trim()) return;
+  try { const r = await api('note', { body: { unit_id: U.id, text: $('#note').value, lang: lang() } });
+    $('#noteOut').replaceChildren(el('div', { class: 'obs' }, ...(r.parsed.observations.length ? r.parsed.observations.map(o => el('span', { class: 'pill b-HIGH', text: o })) : [el('span', { class: 'mut sm', text: 'Saved as a note.' })])),
+      r.sensor_conflict ? el('div', { class: 'notice', text: '⚠ ' + r.sensor_conflict }) : null, ...r.recommendations.map(t => el('div', { class: 'task' }, el('span', { class: 'i', text: '→' }), el('div', {}, el('b', { text: t.title }), el('p', { text: t.reason })), el('span'))));
+  } catch (e) { toast(e.message, { kind: 'bad' }); }
+}
+$('#sendNote').onclick = sendNote;
+$('#saveInsp').onclick = async () => {
+  if (!CB) return toast('No batch is curing', { kind: 'bad' });
+  const b = {}; $$('#ckList input').forEach(i => b[i.dataset.k] = i.checked);
+  if ($('#ph').value) { b.ph = true; b.ph_value = $('#ph').value; } if ($('#germ').value) { b.germination = true; b.germination_pct = $('#germ').value; }
+  try { const r = await api(`batches/${CB.id}/inspect`, { body: b });
+    $('#inspOut').replaceChildren(el('b', { text: `${r.result}${r.grade ? ' · grade ' + r.grade : ''}` }), ` ${r.claim || ''} ${r.failed.length ? '· failed: ' + r.failed.join(', ') : ''}`,
+      r.result === 'PASS' ? el('button', { class: 'big', style: { display: 'block', marginTop: '8px' }, onclick: async () => { try { await api(`batches/${CB.id}/request-approval`, { body: { inspection_id: r.inspection_id } }); toast('Approval requested - a different person approves'); } catch (e) { toast(e.message, { kind: 'bad' }); } } }, 'Request approval') : '');
+  } catch (e) { toast(e.message, { kind: 'bad' }); }
+};
+await load(); flush();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const es = new EventSource('/api/stream');
+let lt = 0; es.onmessage = e => { const m = JSON.parse(e.data); if (m.kind === 'reading' && U && m.data.unit === U.id && m.data.chamber === 'DRUM') { $('#gT').textContent = m.data.t ?? '—'; $('#gM').textContent = m.data.m ?? '—'; $('#gW').textContent = m.data.w ?? '—'; }
+  if (m.kind === 'alert' && m.data.unit === (U && U.id)) toast(m.data.msg, { kind: m.data.severity === 'CRITICAL' ? 'bad' : 'warn' }); if (Date.now() - lt > 15000 && ['action', 'recheck', 'intake'].includes(m.kind)) { lt = Date.now(); load(); } };
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#7CFF6B"/><stop offset="1" stop-color="#D4FF5A"/></linearGradient>
+    <linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#4FC3F7"/><stop offset=".4" stop-color="#7CFF6B"/><stop offset=".7" stop-color="#FFB547"/><stop offset="1" stop-color="#FF5A5F"/></linearGradient>
+    <radialGradient id="glow" cx="50%" cy="60%" r="50%"><stop offset="0" stop-color="#FF9F43" stop-opacity=".45"/><stop offset="1" stop-color="#FF9F43" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1200" height="360" rx="24" fill="#040604"/>
+  <rect y="250" width="1200" height="110" fill="#2a1b10"/><rect y="290" width="1200" height="70" fill="#3A2616" opacity=".8"/>
+  <path d="M0 250 Q300 238 600 250 T1200 250" stroke="#7CFF6B" stroke-width="2" fill="none" opacity=".6"/>
+  <g font-family="Unbounded,Inter,Arial,sans-serif">
+    <text x="70" y="140" font-size="80" font-weight="800" fill="#EEF7E8" letter-spacing="-3">Compost<tspan fill="url(#g)">IQ</tspan></text>
+    <text x="74" y="190" font-size="26" font-weight="600" fill="#D4FF5A">Peel to soil. Proven.</text>
+    <text x="74" y="224" font-family="JetBrains Mono,monospace" font-size="14" fill="#9AAE90" letter-spacing="2">AI + IoT SMART DUSTBIN · DECENTRALISED COMPOST · TEAM TABLE FOR TWO</text>
+  </g>
+  <g transform="translate(850 150)">
+    <ellipse rx="190" ry="110" fill="url(#glow)"/>
+    <ellipse rx="150" ry="70" fill="none" stroke="#7CFF6B" stroke-width="2" opacity=".55"/>
+    <ellipse cx="0" cy="18" rx="128" ry="46" fill="#5B3A22" opacity=".85"/>
+    <g stroke="#D4FF5A" stroke-width="3" fill="none" opacity=".9">
+      <path d="M-120 0 C-100 -40 -80 40 -60 0 C-40 -40 -20 40 0 0 C20 -40 40 40 60 0 C80 -40 100 40 120 0">
+        <animateTransform attributeName="transform" type="translate" values="0 0;-40 0;0 0" dur="2.4s" repeatCount="indefinite"/></path>
+    </g>
+    <line x1="30" y1="-110" x2="30" y2="20" stroke="#FFB547" stroke-width="3"/><circle cx="30" cy="20" r="5" fill="#FFB547"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite"/></circle>
+    <line x1="-40" y1="-100" x2="-40" y2="25" stroke="#4FC3F7" stroke-width="3"/>
+    <g fill="#FF9F43" opacity=".7"><circle cx="-60" cy="-60" r="6"><animate attributeName="cy" values="-40;-140" dur="3s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="3s" repeatCount="indefinite"/></circle>
+      <circle cx="70" cy="-60" r="8"><animate attributeName="cy" values="-30;-150" dur="3.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".6;0" dur="3.6s" repeatCount="indefinite"/></circle></g>
+    <text x="40" y="-86" font-family="JetBrains Mono,monospace" font-size="15" fill="#FFB547">58.4 °C</text>
+    <text x="-150" y="-80" font-family="JetBrains Mono,monospace" font-size="15" fill="#4FC3F7">52% H₂O</text>
+  </g>
+  <rect x="70" y="290" width="460" height="10" rx="5" fill="#0f170d"/><rect x="70" y="290" width="40" height="10" rx="5" fill="url(#heat)"><animate attributeName="width" values="40;460;40" dur="6s" repeatCount="indefinite"/></rect>
+  <text x="70" y="324" font-family="JetBrains Mono,monospace" font-size="13" fill="#9AAE90">ACTIVE → CURING → READY (2 people) → HARVESTED → REUSED / SOLD</text>
+</svg>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sign in — CompostIQ</title><meta name="theme-color" content="#040604">
+<link rel="icon" href="/icons/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/core.css">
+<style>
+  [hidden]{display:none!important}
+  body{min-height:100vh;overflow-x:hidden}
+  #rain{position:fixed;inset:0;z-index:0;display:block}
+  .vign{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 25%,rgba(2,4,3,.85) 75%)}
+  .top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:16px 24px;z-index:20}
+  .top .sp{flex:1}
+  .logo{display:flex;align-items:center;gap:10px;font:700 18px var(--f-d);color:var(--ink)}
+  .floor{position:relative;z-index:5;min-height:100vh;display:grid;grid-template-columns:260px minmax(340px,460px) 300px;gap:28px;align-items:center;justify-content:center;padding:90px 20px 30px}
+  @media (max-width:1150px){.floor{grid-template-columns:1fr;max-width:480px;margin:0 auto}.tape{order:3;max-height:220px}.demo{order:0}.vault{order:1}}
+  @media (max-width:640px){
+    .floor{padding:74px 14px 24px;gap:16px;width:100%}
+    .floor>*{min-width:0;max-width:100%}
+    .demo #demo{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;scrollbar-width:none}
+    .demo #demo::-webkit-scrollbar{display:none}
+    .rc{flex:0 0 72%;scroll-snap-align:start;margin:0;grid-template-columns:36px 1fr;padding:10px}
+    .rc .av{width:36px;height:36px;font-size:17px}.rc span{font-size:11px}
+    .rc:hover{transform:none}
+    .demo p.k{display:none}
+    .vault{aspect-ratio:auto}.ringsvg{display:none}
+    .card.auth{width:100%;padding:18px 16px 14px}
+    .slot{display:none}
+    .top{padding:12px 14px;background:linear-gradient(#040604,transparent)}
+  }
+  /* audit tape */
+  .tape{align-self:stretch;max-height:70vh;background:#e8f5ec;color:#0b1a10;border-radius:6px;padding:16px 14px 26px;font:500 11.5px/1.7 var(--f-m);overflow:hidden;position:relative;
+    clip-path:polygon(0 0,100% 0,100% 100%,92% 98%,84% 100%,76% 98%,68% 100%,60% 98%,52% 100%,44% 98%,36% 100%,28% 98%,20% 100%,12% 98%,4% 100%,0 98%);box-shadow:0 30px 60px -30px rgba(124,255,107,.4)}
+  .tape h4{font:700 11px var(--f-m);letter-spacing:.14em;border-bottom:1px dashed #6b8a74;padding-bottom:8px;margin-bottom:6px}
+  .tape .ln{animation:print .35s var(--ease) both;padding:2px 0;border-bottom:1px dotted #c3dccb}
+  .tape .ln b{color:#0b7a3b}.tape .ln.bad b{color:#c0272c}
+  @keyframes print{from{opacity:0;transform:translateY(-8px)}}
+  .tape .lines{display:flex;flex-direction:column-reverse}
+  /* vault */
+  .vault{position:relative;aspect-ratio:1;width:100%;display:grid;place-items:center}
+  .ringsvg{position:absolute;inset:-6%;width:112%;height:112%;pointer-events:none;transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+  .card.auth{position:relative;z-index:2;width:84%;padding:22px 22px 16px;border-radius:26px;background:rgba(3,10,6,.92);border-color:var(--line2);box-shadow:0 0 60px -20px rgba(124,255,107,.45)}
+  .auth.shake{animation:shake .45s}
+  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+  h1{font:800 22px var(--f-d);letter-spacing:-.02em;margin:4px 0 12px}
+  .tabs{display:flex;background:rgba(124,255,107,.06);border-radius:99px;padding:4px;margin-bottom:12px}
+  .tabs button{flex:1;padding:8px;border-radius:99px;font:600 12px var(--f-b);color:var(--mut);transition:.3s}
+  .tabs button.on{background:var(--neon);color:#071203}
+  form{display:flex;flex-direction:column;gap:10px}
+  .pw{position:relative}.pw .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:600 10px var(--f-m);color:var(--mut);padding:6px}
+  .meter{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}.meter i{height:4px;border-radius:4px;background:rgba(255,255,255,.08);transition:background .3s}
+  .caps{font:600 10.5px var(--f-m);color:var(--yellow);display:none}.caps.on{display:block}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .link{font:600 11.5px var(--f-b);color:var(--neon)}
+  .err{color:var(--coral);font-size:12.5px;min-height:16px}
+  .or{display:flex;align-items:center;gap:10px;margin:10px 0 8px;color:var(--dim);font:600 10px var(--f-m);letter-spacing:.12em}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .soc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .soc button{padding:9px;border:1px solid var(--line2);border-radius:12px;display:grid;place-items:center;transition:.2s}
+  .soc button:hover{border-color:var(--neon);background:rgba(124,255,107,.08)}
+  .view{display:none}.view.on{display:block;animation:slide .4s var(--ease)}
+  @keyframes slide{from{opacity:0;transform:translateX(16px)}}
+  .back{font:600 11px var(--f-m);color:var(--mut);margin-bottom:8px}
+  .democode{font:600 13px var(--f-m);color:var(--yellow);border:1px dashed rgba(255,181,71,.5);padding:8px 10px;border-radius:10px}
+  .slot{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);width:42%;height:8px;border-radius:8px;background:#010201;border:1px solid var(--line2);z-index:3}
+  .coinf{position:absolute;z-index:4;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 11px var(--f-m);color:#3a2d00;
+    background:radial-gradient(circle at 35% 30%,#fff7b0,#FFB547 45%,#b99a10);pointer-events:none}
+  /* demo role cards */
+  .demo h4{font:700 12px var(--f-m);letter-spacing:.14em;color:var(--mut);margin-bottom:10px}
+  .rc{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;margin-bottom:10px;border-radius:18px;border:1px solid var(--line);
+    background:rgba(6,16,10,.85);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
+  .rc:hover{transform:translateX(-6px);border-color:var(--neon);box-shadow:0 0 30px -12px var(--neon)}
+  .rc .av{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:rgba(124,255,107,.1);border:1px solid var(--line2)}
+  .rc b{display:block;font:700 13.5px var(--f-b)}.rc span{font-size:11.5px;color:var(--mut)}
+  .rc.typing{border-color:var(--yellow)}
+  /* doors */
+  .doors{position:fixed;inset:0;z-index:50;pointer-events:none;display:grid;grid-template-columns:1fr 1fr}
+  .doors i{background:#040604;border:1px solid var(--line2);transform:scaleX(0);transition:transform .6s var(--ease)}
+  .doors i:first-child{transform-origin:left}.doors i:last-child{transform-origin:right}
+  .doors.close i{transform:scaleX(1)}
+  .grantw{position:fixed;inset:0;z-index:51;display:grid;place-items:center;pointer-events:none}.grantw .stamp{font-size:30px!important}
+  .sheet{position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(2,4,3,.75)}
+  .sheet.on{display:grid}.sheet .card{width:min(420px,92vw)}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas><div class="vign"></div>
+<div class="top"><a class="logo" href="/"><img src="/icons/logo.svg" width="28" height="28" alt=""><span>Compost<span style="color:var(--neon)">IQ</span></span></a>
+  <span class="sp"></span><span id="langSlot"></span><button class="btn sm" id="snd" aria-pressed="true">♪</button></div>
+
+<div class="floor">
+  <aside class="tape" aria-label="Session audit tape"><h4>SESSION AUDIT · LIVE</h4><div class="lines" id="tape"></div></aside>
+
+  <div class="vault" id="vault">
+    <svg class="ringsvg" id="ring" viewBox="0 0 200 200" aria-hidden="true"></svg>
+    <div class="card auth" id="auth" role="region" aria-label="Sign in">
+      <div class="k">CompostIQ · compost yard access</div>
+      <h1 data-i18n="si_title">Step into the compost yard</h1>
+      <div class="view on" id="v-main">
+        <div class="tabs" role="tablist"><button class="on" data-tab="in" type="button" data-i18n="si_signin">Sign in</button><button data-tab="up" type="button" data-i18n="si_create">Create account</button></div>
+        <form id="f-main" novalidate>
+          <div class="field up-only" hidden><label for="name">Full name</label><input class="inp" id="name" autocomplete="name"></div>
+          <div class="field"><label for="email" data-i18n="si_email">Email</label><input class="inp" id="email" type="email" autocomplete="username" required></div>
+          <div class="field"><label for="pw" data-i18n="si_password">Password</label>
+            <div class="pw"><input class="inp" id="pw" type="password" autocomplete="current-password" required><button type="button" class="eye" id="eye" aria-label="Show password">SHOW</button></div>
+            <div class="caps" id="caps">⇪ CAPS LOCK IS ON</div><div class="meter up-only" hidden id="meter"><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="field up-only" hidden><label for="role">Role (self-assigned in demo mode)</label>
+            <select class="inp" id="role"><option value="SOCIETY_ADMIN">Society administrator</option><option value="OPERATOR">Processing operator</option><option value="BUYER">Compost buyer</option></select></div>
+          <div class="err" id="err" role="alert"></div>
+          <button class="btn pri" type="submit" id="go" data-i18n="si_signin">Sign in</button>
+          <div class="row"><button type="button" class="link" id="toForgot">Forgot password?</button><button type="button" class="link" id="toPhone">Mobile OTP →</button></div>
+        </form>
+        <div class="or">OR</div>
+        <div class="soc">
+          <button data-p="google" title="Google" type="button"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.2 14.6 2.2 12 2.2 6.6 2.2 2.3 6.6 2.3 12s4.3 9.8 9.7 9.8c5.6 0 9.3-3.9 9.3-9.5 0-.6-.1-1.1-.2-1.6H12z"/></svg></button>
+          <button data-p="microsoft" title="Microsoft" type="button"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#F25022" d="M2 2h9.5v9.5H2z"/><path fill="#7FBA00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00A4EF" d="M2 12.5h9.5V22H2z"/><path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z"/></svg></button>
+          <button data-p="github" title="GitHub" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="#EAFBEF"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.3 1.9 1.3 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17 4.6 18 4.9 18 4.9c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg></button>
+          <button data-p="apple" title="Apple" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="#EAFBEF"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg></button>
+        </div><div id="gsi" style="margin-top:6px"></div>
+      </div>
+      <div class="view" id="v-forgot"><button class="back" data-back type="button">← BACK</button>
+        <form id="f-forgot"><div class="field"><label for="femail">Account email</label><input class="inp" id="femail" type="email" required></div><button class="btn pri" type="submit">Send 6-digit code</button></form>
+        <form id="f-reset" hidden style="margin-top:10px"><div id="fdemo"></div><div class="field"><label for="fcode">Code (10 min · single use · 5 tries)</label><input class="inp num" id="fcode" inputmode="numeric" maxlength="6" required></div>
+          <div class="field"><label for="fpw">New password</label><input class="inp" id="fpw" type="password" minlength="8" required></div><button class="btn pri" type="submit">Reset password</button></form>
+        <div class="err" id="ferr"></div></div>
+      <div class="view" id="v-phone"><button class="back" data-back type="button">← BACK</button>
+        <form id="f-phone"><div class="field"><label for="phone">Mobile (+91)</label><input class="inp num" id="phone" inputmode="tel" maxlength="14" required></div><button class="btn pri" type="submit">Send SMS code</button></form>
+        <form id="f-otp" hidden style="margin-top:10px"><div id="pdemo"></div><div class="field"><label for="otp">6-digit code</label><input class="inp num" id="otp" inputmode="numeric" maxlength="6" required autocomplete="one-time-code"></div><button class="btn pri" type="submit">Verify &amp; enter</button></form>
+        <div class="err" id="perr"></div></div>
+    </div>
+    <div class="slot" aria-hidden="true"></div>
+  </div>
+
+  <aside class="demo"><h4>DEMO LOGINS · ONE TAP</h4><div id="demo"></div><p class="k" style="margin-top:6px;line-height:1.7">Opens the labelled demo world. On a phone, the operator goes straight to the operator app; buyers land on the marketplace.</p></aside>
+</div>
+<div class="doors" id="doors"><i></i><i></i></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="card"><div class="k" id="shK"></div><h3 id="shH" style="margin:8px 0"></h3><p id="shP" style="color:#b9d6c4;font-size:14px"></p>
+  <div style="display:flex;gap:8px;margin-top:16px"><button class="btn pri sm" id="shDemo" type="button">Use a demo login</button><button class="btn sm" id="shClose" type="button">Close</button></div></div></div>
+<script type="module" src="/js/signin.js"></script>
+</body>
+</html>
