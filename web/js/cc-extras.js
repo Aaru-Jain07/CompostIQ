@@ -60,8 +60,8 @@ export function ticker(host) {
 }
 
 // ---------------- AUTOPILOT ----------------
-export function autopilot({ go, openBatch, closeBatch, firstBatch }) {
-  const STEPS = [
+export function autopilot({ go, openBatch, closeBatch, firstBatch, views = null }) {
+  const ALL = [
     { view: 'overview', sel: '.g-kpi', say: 'Every number up here is labelled. Measured comes from the load cell. Estimates show their factor.' },
     { view: 'overview', sel: '.twin', say: 'The digital twin. The drum glows with the live core temperature from the unit\'s DS18B20 probe.' },
     { view: 'overview', sel: '.twin .acts', say: 'Stir, spray and dry-leaf buttons all go through the same interlocks as the automatic rules.' },
@@ -74,6 +74,7 @@ export function autopilot({ go, openBatch, closeBatch, firstBatch }) {
     { view: 'replay', sel: '.rp-stage', say: 'Incident replay: scrub through how a dry batch was rescued, with every rule that fired.' },
     { view: 'impact', sel: '.whatif', say: 'And the what-if planner: scale to a whole ward and see the estimate, with every factor visible.' },
   ];
+  const STEPS = [{ view: 'overview', sel: '.rhero', say: 'This first screen is built for your role: your shift, your society, or the whole network.' }, ...ALL].filter(s => !views || views.includes(s.view));
   let on = false, paused = false, idx = 0, abort = null;
   const ghost = el('div', { class: 'ghost', 'aria-hidden': 'true' }, el('i'));
   const cap = el('div', { class: 'apcap', role: 'status', 'aria-live': 'polite' });

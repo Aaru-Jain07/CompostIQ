@@ -7,6 +7,7 @@ import { createCore, tempColor } from './core3d.js';
 import { PHOTOS } from './photos-data.js';
 import { initJourney } from './journey.js';
 import { initMotion } from './motion.js';
+import { initBg3d } from './bg3d.js';
 
 apply(); cursor(); magnetic();
 $('#langSlot').appendChild(langSelect());
@@ -53,6 +54,8 @@ async function liveTick() {
 let live = null;
 liveTick().then(d => { live = d; renderLive(d); });
 try { initJourney(); } catch (e) { console.warn('[journey]', e); }
+try { initBg3d({ anchors: [['problem', 'skyline'], ['bin', 'bins'], ['sense', 'drum'], ['ripen', 'mound'], ['sold', 'chain'], ['story', 'chain'], ['features', 'helix'], ['how', 'sprout'], ['faq', 'globe']].map(([id, shape]) => ({ el: document.getElementById(id), shape })).filter(a => a.el),
+  hide: ['home', 'journey', 'story'].map(id => document.getElementById(id)).filter(Boolean) }); } catch (e) { console.warn('[bg3d]', e); }
 setInterval(async () => { if (document.hidden) return; live = await liveTick() || live; renderLive(live); }, 5000);
 
 // ---------------- nav, progress, reveal ----------------

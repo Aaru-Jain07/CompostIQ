@@ -9,6 +9,7 @@
 //  - jumpTo is skipped when the camera didn't move; frame-time watchdog drops quality if a device struggles
 import { el } from './core.js';
 import { makeMap, flight, lerpCam, ease, satelliteCityStyle } from './geo3d.js';
+import { loadInto } from './photos.js';
 
 const ORBIT = { center: [72.855, 19.03], zoom: 10.7, pitch: 38, bearing: -18 };
 const FINAL = { center: [72.86, 19.02], zoom: 11.4, pitch: 52, bearing: -30 };
@@ -26,7 +27,7 @@ export async function geoStage(root, shots, budget = 4000) {
   root.prepend(box);
   shots.slice(0, 3).forEach(prefetch);
   const map = await Promise.race([
-    makeMap(box, { ...ORBIT, style: satelliteCityStyle({ dim: true, labels: false }), terrain: false, loadTimeout: budget, maxDpr: 1 }),
+    makeMap(box, { ...ORBIT, style: satelliteCityStyle({ dim: false, labels: true }), terrain: false, loadTimeout: budget, maxDpr: 1 }),
     new Promise(r => setTimeout(() => r(null), budget + 600))]);
   if (!map) { box.remove(); return null; }
   const ML = window.maplibregl;
@@ -40,16 +41,17 @@ export async function geoStage(root, shots, budget = 4000) {
 
   const cards = shots.map((p, i) => {
     const img = el('img', { alt: p.caption, decoding: 'async', draggable: 'false' });
-    img.onload = () => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => img.classList.add('ready'));
-    img.onerror = () => { if (!img.dataset.retry) { img.dataset.retry = 1; setTimeout(() => { img.src = '/photos/' + p.slug + '.jpg?r=1'; }, 3000); } else node.classList.add('noimg'); };
-    const node = el('div', { class: 'gcard' }, el('div', { class: 'gframe' }, img, el('span', { class: 'gcap' }, el('b', { text: String(i + 1).padStart(2, '0') }), ' ' + p.caption + (p.place ? ` · ${p.place}` : ''))), el('i', { class: 'gstem' }), el('i', { class: 'gpin' }));
+    const node = el('div', { class: 'gcard' }, el('div', { class: 'gframe' }, img,
+      p.place ? el('span', { class: 'gplace' }, '📍 ' + p.place, el('small', { text: p.lat != null ? `${p.lat.toFixed(4)}°N ${p.lon.toFixed(4)}°E` : '' })) : null,
+      el('span', { class: 'gcap' }, el('b', { text: String(i + 1).padStart(2, '0') }), ' ' + p.caption)), el('i', { class: 'gstem' }), el('i', { class: 'gpin' }));
     node.style.display = 'none';
     let mk = null;
     if (p.lat != null) mk = new ML.Marker({ element: node, anchor: 'bottom', pitchAlignment: 'viewport', rotationAlignment: 'viewport' }).setLngLat([p.lon, p.lat]).addTo(map);
     else { node.classList.add('free'); box.appendChild(node); }
-    return { node, img, mk, p, state: null };
+    return { node, img, mk, p, state: null, loading: null };
   });
-  const loadImg = k => { const c = cards[k]; if (c && !c.img.src) c.img.src = '/photos/' + c.p.slug + '.jpg'; };
+  const loadImg = k => { const c = cards[k]; if (c && !c.loading) c.loading = loadInto(c.img, c.p, null).then(r => { if (!r) c.node.classList.add('noimg'); return r; }); return c && c.loading; };
+  loadImg(0); loadImg(1);
   // states: '' hidden, 'up' incoming (not yet landed), 'on' standing, 'seen' = just a small yellow pin on the ground
   const setCard = (k, st) => { const c = cards[k]; if (c.state === st) return; c.state = st;
     c.node.style.display = st === '' || (st === 'seen' && !c.mk) ? 'none' : '';
@@ -67,6 +69,8 @@ export async function geoStage(root, shots, budget = 4000) {
   return {
     kind: 'geo',
     map,
+    first: loadImg(0),
+    destroy() { try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
     watch,
     layout() { map.resize(); pad(); },
     sample(i, local, glide, loop) {

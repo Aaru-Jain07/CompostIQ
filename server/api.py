@@ -673,6 +673,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"id": bid, "link": "/b/" + tok})
         if p == "impact":
             return self.send_json(ops.impact_numbers(u if role != "BUYER" else None))
+        if p == "wings":                  # society admin view: who segregates well (wing leaderboard) + BMC on-site processing check
+            need(u, *STAFF)
+            sw, sa = ops.society_filter(u, "b")
+            since = iso(now() - timedelta(days=7))
+            rows = q("SELECT b.society_id soc, i.wing, COUNT(*) deposits, ROUND(SUM(i.kg),1) kg, ROUND(SUM(i.accepted_kg),1) accepted, ROUND(SUM(i.rejected_kg),2) rejected "
+                     "FROM intakes i JOIN batches b ON b.id=i.batch_id WHERE i.at>=? AND i.wing IS NOT NULL" + sw + " GROUP BY b.society_id, i.wing ORDER BY accepted DESC", [since] + sa)
+            for r in rows:
+                r["contamination_pct"] = round(100 * (r["rejected"] or 0) / max(0.01, r["kg"] or 0), 1)
+            socs = q("SELECT b.society_id soc, s.name, s.flats, ROUND(SUM(i.accepted_kg)/7.0,1) kg_day FROM intakes i JOIN batches b ON b.id=i.batch_id JOIN societies s ON s.id=b.society_id "
+                     "WHERE i.at>=?" + sw + " GROUP BY b.society_id", [since] + sa)
+            return self.send_json({"wings": rows, "societies": socs, "bmc_threshold_kg_day": 100, "window_days": 7})
         if p == "fleet":
             sw, sa = ops.society_filter(u, "s")
             socs = q("SELECT s.* FROM societies s WHERE 1=1" + sw.replace("s.society_id", "s.id"), sa)

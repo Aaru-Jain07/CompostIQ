@@ -6,6 +6,7 @@ import { t, onLang, langSelect } from './i18n.js';
 import { Sound, scheduleAdScore, BEAT } from './audio.js';
 import { el, RM } from './core.js';
 import { loadInto, creditFor, warmPhotos } from './photos.js';
+import { geoStage } from './geotour.js';
 
 const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 const BPS = 8, ARRIVE = 3, STAT_BEATS = 3;   // 8 beats per shot: 3 to fly there, 5 to hold on the photo (~2.7 s on screen, readable)
@@ -171,9 +172,11 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
   root.classList.add('staging');
   const ready = (async () => {
     await null;   // let the film state below initialise first
-    // full-screen real photos (sharp, readable) with a satellite inset pinning where each was taken; the God's-eye map lives in Act 06
+    // THE AD: a God's-eye camera tour over real Mumbai (satellite + real 3D buildings) diving onto each spot, where the real photo
+    // stands up. AFTER the ad the map is destroyed and the hero gets a light full-screen photo loop, so the page never pays for it.
     warmPhotos(shots, 4);
-    stage = flatStage(root, shots);
+    if (mode === 'film' && !RM) { try { stage = await geoStage(root, shots, 4500); } catch (e) { stage = null; } }
+    if (!stage) stage = flatStage(root, shots);
     await Promise.race([stage.first, new Promise(r => setTimeout(r, 2500))]);   // start the film on a decoded photo, never on black
     root.classList.remove('staging'); root.classList.add('stage-' + stage.kind);
     t0 = performance.now();
@@ -211,6 +214,7 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
     if (mode !== 'film') return;
     mode = 'loop'; t0 = performance.now(); root.classList.add('looping'); root.classList.remove('filming');
     if (skipped && stopScore) stopScore();
+    if (stage && stage.kind === 'geo') { const old = stage; root.classList.add('swap'); stage = flatStage(root, shots); root.classList.remove('stage-geo'); root.classList.add('stage-flat'); setTimeout(() => { old.destroy(); root.classList.remove('swap'); }, 700); }
     word.classList.add('gone'); stat.classList.add('gone'); endc.classList.remove('on'); chip.classList.add('off'); ui.classList.add('off');
     removeEventListener('keydown', onKey);
     onFilmEnd && onFilmEnd();

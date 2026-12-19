@@ -18,13 +18,18 @@ const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-IN', { maximumFracti
 const ago = s => { if (s == null) return '—'; const m = Math.round(s / 60); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : (m / 60).toFixed(1) + ' h ago'; };
 const XT = { cc_units: 'Units', cc_sensors: 'Live sensors', cc_control: 'Control', cc_intake: 'Intake', cc_quality: 'Quality', cc_inventory: 'Inventory', cc_market: 'Marketplace', cc_impact: 'Impact', cc_fleet: 'Fleet map', cc_alerts: 'Alerts', cc_lab: 'Test lab', cc_audit: 'Audit', cc_settings: 'Settings', cc_batches: 'Batches', cc_replay: 'Incident replay' };
 const tt = k => { const v = t(k); return (v === k || !v) && XT[k] ? XT[k] : v; };
-const VIEWS = [
-  { id: 'overview', key: 'cc_overview', ico: '◉' }, { id: 'sensors', key: 'cc_sensors', ico: '∿' }, { id: 'control', key: 'cc_control', ico: '⟳' },
-  { id: 'intake', key: 'cc_intake', ico: '⚖' }, { id: 'batches', key: 'cc_batches', ico: '▦' }, { id: 'quality', key: 'cc_quality', ico: '✓' },
-  { id: 'inventory', key: 'cc_inventory', ico: '▣' }, { id: 'market', key: 'cc_market', ico: '⇄' }, { id: 'impact', key: 'cc_impact', ico: '❦' },
-  { id: 'fleet', key: 'cc_fleet', ico: '⌖' }, { id: 'alerts', key: 'cc_alerts', ico: '⚠' }, { id: 'replay', key: 'cc_replay', ico: '▶' }, { id: 'lab', key: 'cc_lab', ico: '⚗' },
-  ...(isAdmin || isSoc ? [{ id: 'audit', key: 'cc_audit', ico: '⛓' }] : []), { id: 'settings', key: 'cc_settings', ico: '⚙' },
-];
+// Each role gets its OWN command centre: different sections, a different first screen, different tasks and a different tour.
+//  operator      -> the shift: what to stir, spray, weigh and inspect right now
+//  society admin -> the society: BMC on-site evidence, wing leaderboard, approvals, sales
+//  platform admin-> the network: every society and unit, health, fleet map, audit
+const ALLV = { overview: '◉', sensors: '∿', control: '⟳', intake: '⚖', batches: '▦', quality: '✓', inventory: '▣', market: '⇄', impact: '❦', fleet: '⌖', alerts: '⚠', replay: '▶', lab: '⚗', audit: '⛓', settings: '⚙' };
+const ROLE = {
+  OPERATOR: { name: 'Shift board', tag: 'OPERATOR', views: ['overview', 'control', 'intake', 'sensors', 'batches', 'quality', 'alerts', 'replay', 'lab', 'settings'] },
+  SOCIETY_ADMIN: { name: 'Society dashboard', tag: 'SOCIETY ADMIN', views: ['overview', 'quality', 'batches', 'inventory', 'market', 'impact', 'alerts', 'sensors', 'audit', 'replay', 'settings'] },
+  PLATFORM_ADMIN: { name: 'Network control', tag: 'PLATFORM ADMIN', views: ['overview', 'fleet', 'alerts', 'sensors', 'batches', 'impact', 'market', 'inventory', 'audit', 'lab', 'replay', 'settings'] },
+}[ME.role] || { name: 'Overview', tag: '', views: Object.keys(ALLV) };
+const VIEWS = ROLE.views.map(id => ({ id, key: 'cc_' + id, ico: ALLV[id] }));
+document.body.dataset.role = ME.role || '';
 
 // ---------------- helpers ----------------
 const panel = (title, tag, ...kids) => el('div', { class: 'card panel' }, el('h3', {}, title, tag ? el('span', { class: 'k', text: tag }) : null), ...kids);
@@ -137,12 +142,12 @@ function renderNav() {
     v.id === 'alerts' && S.openAlerts ? el('span', { class: 'ct', text: S.openAlerts }) : el('span', { class: 'kb', text: i < 9 ? String(i + 1) : '' }))));
 }
 $('#me').replaceChildren(el('div', { style: { fontWeight: 600 }, text: ME.name }), el('div', { class: 'k', text: String(ME.role).replace('_', ' ') + (ME.society ? ' · ' + ME.society.name : ' · ALL SOCIETIES') }),
-  el('a', { class: 'btn sm', href: '/operator.html', style: { marginTop: '10px' }, text: '📱 Operator app ↗' }));
+  isOp ? el('a', { class: 'btn sm', href: '/operator.html', style: { marginTop: '10px' }, text: '📱 Operator app ↗' }) : null);
 $('#langSlot').appendChild(langSelect()); Sound.bindButton($('#snd'));
 $('#out').addEventListener('click', async () => { await api('auth/logout', { method: 'POST' }); location.href = '/'; });
 $('#notif').addEventListener('click', async () => { if (!('Notification' in window)) return toast('This browser has no notifications'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Alerts on: critical sensor faults, overheating, verified payments.' : 'Notifications blocked'); });
 onLang(() => { renderNav(); setTitle(); refresh(true); });
-function setTitle() { const v = VIEWS.find(v => v.id === S.view); $('#title').textContent = tt(v.key); scramble($('#title')); }
+function setTitle() { const v = VIEWS.find(v => v.id === S.view); $('#title').textContent = v.id === 'overview' ? ROLE.name : tt(v.key); scramble($('#title')); }
 function go(id) {
   if (!VIEWS.some(v => v.id === id)) id = 'overview';
   if (S.core) { S.core.stop(); S.core = null; } if (S.fmap) { try { S.fmap.remove(); } catch (e) {} S.fmap = null; }
@@ -163,6 +168,75 @@ const changed = (k, d) => { const s = JSON.stringify(d); if (S.sig[k] === s) ret
 let rT; const soon = (ms = 1500) => { clearTimeout(rT); rT = setTimeout(() => refresh(false), ms); };
 async function loadUnits() { const o = await api('overview'); S.units = o.units || []; { const real = S.units.filter(u => u.data_mode === 'REAL').length, b = $('#modeBadge'); b.textContent = real ? `${real} REAL · ${S.units.length - real} SIM` : 'SIMULATED UNITS'; b.classList.toggle('sim', !real); } if (!S.unit || !S.units.some(u => u.id === S.unit)) S.unit = (S.units[0] || {}).id; return o; }
 const unitPicker = (onPick) => el('div', { class: 'unitpick' }, S.units.map(u => el('button', { class: u.id === S.unit ? 'on' : '', type: 'button', onclick: () => { S.unit = u.id; onPick ? onPick() : refresh(true); } }, `${u.id} · ${u.area}`)));
+
+// ---------------- role heroes: the first thing each person sees is THEIR job ----------------
+const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const first = () => String(ME.name || '').split(' ')[0];
+async function roleHero(o) {
+  if (isOp) return opHero(o);
+  if (isSoc) return socHero(o);
+  if (isAdmin) return adminHero(o);
+  return null;
+}
+function opHero(o) {
+  // the shift board: tasks derived from live readings and the batch pipeline, each one a button that does it (through the interlocks)
+  const T = [];
+  for (const u of o.units) {
+    const d = u.drum || {};
+    if (u.connectivity !== 'ONLINE') T.push({ pri: 0, ico: '📡', h: `${u.id} is ${u.connectivity.toLowerCase()}`, p: `Check power and Wi-Fi at ${u.society}. Readings are buffered on the ESP32 and replay when it reconnects.`, b: ['Open sensors', () => { S.unit = u.id; go('sensors'); }] });
+    if (d.temp_c > 68) T.push({ pri: 0, ico: '🔥', h: `Overheating at ${u.id}: ${d.temp_c} °C`, p: 'Stir now to release heat and open the vents.', b: ['⟳ Stir 45 s', () => doAction(u.id, 'STIR', 45, 'shift board: overheating')] });
+    if (d.moisture_pct != null && d.moisture_pct < 45) T.push({ pri: 1, ico: '💧', h: `${u.id} is too dry: ${d.moisture_pct} %`, p: 'The engine sizes the spray by mass balance; the pump only runs if every check passes.', b: ['💧 Spray 300 ml', () => doAction(u.id, 'SPRAY', 300, 'shift board: dry pile')] });
+    if (d.moisture_pct > 62) T.push({ pri: 1, ico: '🍂', h: `${u.id} is too wet: ${d.moisture_pct} %`, p: 'Add dry leaves or cocopeat, then the moisture is re-checked automatically.', b: ['🍂 Log 1 kg dry leaves', () => doAction(u.id, 'DRY_ADD', 1, 'shift board: wet pile')] });
+    if (u.minutes_since_stir != null && u.minutes_since_stir > u.stir_interval_h * 60) T.push({ pri: 2, ico: '⟳', h: `Stir due at ${u.id}`, p: `Last turned ${(u.minutes_since_stir / 60).toFixed(1)} h ago (schedule: every ${u.stir_interval_h} h).`, b: ['⟳ Stir 45 s', () => doAction(u.id, 'STIR', 45, 'shift board: scheduled')] });
+    if (u.curing_batch && u.curing_batch.maturity >= 70) T.push({ pri: 2, ico: '🔎', h: `Inspect ${u.curing_batch.code}`, p: `Maturity estimate ${u.curing_batch.maturity}% (${u.curing_batch.maturity_band}). Record the checklist so a second person can approve it.`, b: ['Open inspection', () => openBatch(u.curing_batch.id, 'quality')] });
+    if (u.active_batch && !u.active_batch.intake_closed_at) T.push({ pri: 3, ico: '⚖', h: `Log today's deposits for ${u.active_batch.code}`, p: `${fmt(u.active_batch.start_kg, 1)} kg in so far. Weigh each wing's bin; plastic and glass are kept out.`, b: ['Open intake', () => go('intake')] });
+  }
+  const open = (o.alerts || []).filter(a => a.state === 'OPEN').length; if (open) T.push({ pri: 1, ico: '⚠', h: `${open} open alert${open > 1 ? 's' : ''}`, p: 'Acknowledge what you have seen so the society admin knows it is handled.', b: ['Review alerts', () => go('alerts')] });
+  const mine = (o.pending_approvals || []).filter(a => a.requested_by !== ME.email); if (mine.length) T.push({ pri: 2, ico: '✅', h: `${mine.length} harvest approval${mine.length > 1 ? 's' : ''} need a second person`, p: 'You can approve batches you did not inspect, with a one-time code.', b: ['Open quality', () => go('quality')] });
+  T.sort((a, b) => a.pri - b.pri);
+  const done = new Set(JSON.parse(sessionStorage.getItem('ciq_done') || '[]'));
+  const list = el('div', { class: 'tasks' }, T.length ? T.slice(0, 8).map((t, i) => { const key = t.h; const row = el('div', { class: 'task p' + t.pri + (done.has(key) ? ' done' : ''), style: { '--ci': i } },
+      el('span', { class: 'ti', text: t.ico }), el('div', {}, el('b', { text: t.h }), el('small', { text: t.p })),
+      el('div', { class: 'acts' }, btn(t.b[0], async () => { await t.b[1](); done.add(key); sessionStorage.setItem('ciq_done', JSON.stringify([...done])); row.classList.add('done'); }, 'btn sm pri'))); return row; })
+    : el('div', { class: 'allgood' }, el('b', { text: '✓ Nothing needs you right now' }), el('small', { text: 'Every drum is in band. The rules engine keeps watching and will add a task here.' })));
+  const left = T.filter(t => !done.has(t.h)).length;
+  return el('div', { class: 'card panel rhero op' }, el('div', { class: 'rh-top' }, el('div', {}, el('div', { class: 'k', text: 'YOUR SHIFT · ' + (ME.society ? ME.society.name : '') }), el('h2', { text: `${greet()}, ${first()}.` }),
+      el('p', { class: 'mut', text: left ? `${left} thing${left > 1 ? 's' : ''} to do, most urgent first. Every motor or pump action still passes the interlocks.` : 'All clear.' })),
+      el('div', { class: 'rh-ring' }, el('b', { class: 'num', text: String(left) }), el('span', { text: 'tasks' }))), list);
+}
+async function socHero(o) {
+  const w = await api('wings').catch(() => ({ wings: [], societies: [] }));
+  const soc = (w.societies || [])[0] || { kg_day: 0, flats: 0, name: ME.society ? ME.society.name : '' }, th = w.bmc_threshold_kg_day || 100;
+  const pct = Math.min(100, (soc.kg_day || 0) / th * 100);
+  const wings = (w.wings || []).slice(0, 8), maxKg = Math.max(1, ...wings.map(x => x.accepted || 0));
+  const board = el('div', { class: 'wings' }, wings.length ? wings.map((x, i) => el('div', { class: 'wrow', style: { '--ci': i } }, el('b', { class: 'num', text: '#' + (i + 1) }), el('span', { text: 'Wing ' + x.wing }),
+    el('i', {}, el('u', { style: { width: (x.accepted / maxKg * 100) + '%' } })), el('em', { class: 'num', text: `${fmt(x.accepted, 1)} kg` }),
+    el('small', { class: 'cont ' + (x.contamination_pct > 6 ? 'bad' : x.contamination_pct > 3 ? 'warn' : 'ok'), text: `${x.contamination_pct}% contaminated` }),
+    x.contamination_pct > 3 ? btn('Copy reminder', () => { navigator.clipboard && navigator.clipboard.writeText(`Namaste Wing ${x.wing} 🌱 This week ${x.contamination_pct}% of your wet-bin deposits had plastic, glass or foil. Please keep only peels, tea leaves and flowers in the green bin. Thank you! – ${soc.name} compost team`); toast('Reminder text copied: paste it into your wing\'s WhatsApp group.', { title: 'Copied' }); }) : el('span'))) : el('div', { class: 'mut sm', text: 'No wing deposits this week.' }));
+  const pend = (o.pending_approvals || []).length, m = o.impact.measured;
+  return el('div', { class: 'card panel rhero soc' }, el('div', { class: 'rh-top' }, el('div', {}, el('div', { class: 'k', text: 'SOCIETY ADMIN · ' + (soc.name || '') }), el('h2', { text: `${greet()}, ${first()}.` }),
+      el('p', { class: 'mut', text: `Your society composts on site. Here is the evidence, who is segregating well, and what needs your sign-off.` })),
+      el('div', { class: 'rh-stats' }, el('div', {}, el('b', { class: 'num', text: inr(m.revenue_verified_rs) }), el('span', { text: 'verified sales' })), el('div', {}, el('b', { class: 'num', text: String(pend) }), el('span', { text: 'awaiting approval' })))),
+    el('div', { class: 'grid g-2' },
+      el('div', { class: 'bmc' }, el('div', { class: 'k', text: 'ON-SITE PROCESSING · LAST 7 DAYS' }), el('div', { class: 'bmc-n' }, el('b', { class: 'num', text: fmt(soc.kg_day, 1) }), el('span', { text: ' kg wet waste / day composted on site' })),
+        el('div', { class: 'bmc-bar' }, el('u', { style: { width: pct + '%' } }), el('i', { style: { left: '100%' }, title: 'BMC 100 kg/day' })),
+        el('small', { class: 'mut', text: `BMC bulk-generator rule: societies over ${th} kg/day of wet waste must process it on site. Every kilo here is load-cell weighed and on the audit chain.` }),
+        el('div', { class: 'acts', style: { marginTop: '10px' } }, el('a', { class: 'btn sm', href: '/api/audit.csv', text: '⬇ Evidence log (CSV)' }), pend ? btn(`Approve ${pend} batch${pend > 1 ? 'es' : ''} →`, () => go('quality'), 'btn sm pri') : null)),
+      el('div', {}, el('div', { class: 'k', text: 'WING LEADERBOARD · THIS WEEK' }), board)));
+}
+async function adminHero(o) {
+  const f = await api('fleet').catch(() => ({ societies: [] }));
+  const cnt = c => o.units.filter(u => u.connectivity === c).length, crit = (o.alerts || []).filter(a => a.severity === 'CRITICAL' && a.state === 'OPEN').length;
+  const rows = (f.societies || []).map((s, i) => { const on = s.units.filter(u => u.connectivity === 'ONLINE').length, al = (o.alerts || []).filter(a => a.state === 'OPEN' && s.units.some(u => u.id === a.unit_id)).length;
+    return el('div', { class: 'nrow' + (on < s.units.length ? ' warn' : ''), style: { '--ci': i }, onclick: () => { if (s.units[0]) { S.unit = s.units[0].id; go('sensors'); } } },
+      el('span', { class: 'dot ' + (on === s.units.length ? 'ok' : on ? 'warn' : 'bad') }), el('div', {}, el('b', { text: s.name }), el('small', { text: `${s.area} · ${s.flats || '—'} flats${s.pilot ? ' · PILOT' : ''}` })),
+      el('em', { class: 'num', text: `${on}/${s.units.length} online` }), el('em', { class: 'num', text: `${fmt(s.processed_kg)} kg in` }), el('em', { class: 'num', text: `${fmt(s.produced_kg, 1)} kg out` }), el('em', { class: 'num' + (al ? ' bad' : ''), text: `${al} alerts` })); });
+  return el('div', { class: 'card panel rhero adm' }, el('div', { class: 'rh-top' }, el('div', {}, el('div', { class: 'k', text: 'PLATFORM ADMIN · ALL SOCIETIES' }), el('h2', { text: `${greet()}, ${first()}.` }),
+      el('p', { class: 'mut', text: 'The whole network at a glance. Click a society to open its live sensors.' })),
+      el('div', { class: 'rh-stats' }, el('div', {}, el('b', { class: 'num ok', text: String(cnt('ONLINE')) }), el('span', { text: 'units online' })), el('div', {}, el('b', { class: 'num warn', text: String(cnt('STALE')) }), el('span', { text: 'stale' })),
+        el('div', {}, el('b', { class: 'num bad', text: String(cnt('OFFLINE')) }), el('span', { text: 'offline' })), el('div', {}, el('b', { class: 'num' + (crit ? ' bad' : ''), text: String(crit) }), el('span', { text: 'critical alerts' })))),
+    el('div', { class: 'net' }, rows), el('div', { class: 'acts', style: { marginTop: '12px' } }, btn('⌖ Open the fleet map', () => go('fleet'), 'btn sm pri'), btn('⛓ Verify audit chain', () => go('audit'))));
+}
 
 // ---------------- views ----------------
 const R = {};
@@ -196,7 +270,8 @@ R.overview = async force => {
   const wx = o.weather || (await api('overview')).weather;
   const alerts = el('div', { class: 'feed' }, (o.alerts || []).slice(0, 12).map(a => el('div', { class: 'alert-row' }, el('span', { class: 'sv ' + a.severity, text: a.severity }),
     el('div', {}, a.msg, el('small', { text: `${a.unit_id} · ${fmtT(a.at)} · ${a.state}` })), a.state === 'OPEN' ? btn('Ack', () => act(`alerts/${a.id}/ack`, {}, 'Acknowledged')) : el('span'))));
-  const node = el('div', { class: 'grid stagger' },
+  const hero = await roleHero(o).catch(e => (console.warn('[role]', e), null));
+  const node = el('div', { class: 'grid stagger' }, hero,
     el('div', { class: 'grid g-kpi', style: { gridTemplateColumns: 'repeat(6,1fr)' } },
       kpi('Waste processed', el('span', {}, fmt(m.waste_processed_kg), el('small', { text: 'kg' })), 'load-cell weighed', '', el('span', { class: 'meas-tag', text: 'MEASURED' })),
       kpi('Compost produced', el('span', {}, fmt(m.compost_produced_kg, 1), el('small', { text: 'kg' })), 'weighed at harvest', '', el('span', { class: 'meas-tag', text: 'MEASURED' })),
@@ -204,7 +279,7 @@ R.overview = async force => {
       kpi('Verified revenue', inr(m.revenue_verified_rs), 'gateway-confirmed only'),
       kpi('Today', el('span', {}, fmt(o.today.intake_kg, 1), el('small', { text: 'kg in' })), `${fmt(o.today.readings)} readings · ${o.today.actions} actions`),
       kpi('CO₂e avoided', el('span', {}, fmt(e.co2e_avoided_kg), el('small', { text: 'kg' })), `× ${im.factors.co2e_per_kg_diverted} kg/kg factor`, 'est', el('span', { class: 'est-tag', text: 'ESTIMATE' }))),
-    twin,
+    isAdmin ? null : twin,
     el('div', { class: 'grid g-2' }, panel('Batch pipeline', 'database-enforced lifecycle', pipe,
       o.pending_approvals.length ? el('div', { class: 'notice', style: { marginTop: '12px' } }, `${o.pending_approvals.length} harvest approval(s) waiting for a second person → `, btn('Quality', () => go('quality'))) : null),
       panel('Weather at the society', wx && wx.source, wx && !wx.error ? el('div', { class: 'wx' }, el('b', { class: 'num', text: `${wx.temp ?? '—'}°` }), el('div', {}, el('div', { text: `${wx.desc} · humidity ${wx.humidity ?? '—'}%` }),
@@ -637,6 +712,12 @@ const STEPS = [
   ['Ready means two people agreed', 'Record an inspection, request approval, and a different person approves with a one-time code. The database refuses Ready any other way, and the fingerprint flags later changes.'],
   ['Sell it, prove it', 'Pack lots, reuse them in the garden, or list them. Buyers order through private links and pay by UPI. An order is paid only when the gateway confirms. Press / to ask VERMI, in any language.'],
 ];
+const ROLE_INTRO = {
+  OPERATOR: ['Your shift board', 'Overview opens on today\'s tasks for your units, most urgent first: a dry drum, a stir that is due, a batch ready to inspect. Each task has a button that does it, and every motor or pump action still passes the safety checks.'],
+  SOCIETY_ADMIN: ['Your society at a glance', 'Overview shows how much wet waste your society composts on site each day (your BMC evidence), a wing-by-wing leaderboard with contamination rates and a ready reminder text, plus approvals and sales waiting for you.'],
+  PLATFORM_ADMIN: ['The whole network', 'Overview lists every society with units online, kilos in and out, and open alerts. Click one to open its live sensors, or open the fleet map to see every unit and buyer across Mumbai.'],
+};
+if (ROLE_INTRO[ME.role]) STEPS.splice(1, 0, ROLE_INTRO[ME.role]);
 function tour(force = false) {
   let i = 0; const box = $('#tourBox');
   const done = async () => { $('#tour').classList.remove('on'); try { localStorage.setItem('compostiq_tour_' + ME.id, '1'); } catch (e) {} await api('auth/tour-seen', { method: 'POST' }).catch(() => {}); if (!force) vermi.toggle(true); };
@@ -654,7 +735,7 @@ $('#view').addEventListener('pointermove', e => { const c = e.target.closest && 
 // live ticker + autopilot demo
 const tick = ticker($('#tickerHost'));
 api('alerts').then(a => (a.alerts || []).slice(0, 6).reverse().forEach(x => tick.push(`${x.unit_id} ${x.kind}: ${x.msg}`, x.severity === 'CRITICAL' ? 'bad' : 'warn'))).catch(() => {});
-const pilot = autopilot({ go, openBatch, closeBatch, firstBatch: async () => { const b = await api('batches').catch(() => ({ batches: [] })); const x = (b.batches || []).find(z => z.stage === 'CURING') || (b.batches || [])[0]; return x && x.id; } });
+const pilot = autopilot({ go, openBatch, closeBatch, views: VIEWS.map(v => v.id), firstBatch: async () => { const b = await api('batches').catch(() => ({ batches: [] })); const x = (b.batches || []).find(z => z.stage === 'CURING') || (b.batches || [])[0]; return x && x.id; } });
 $('#demoBtn').addEventListener('click', () => pilot.start());
 if (new URLSearchParams(location.search).get('demo') === '1') setTimeout(() => pilot.start(), 1800);
 
