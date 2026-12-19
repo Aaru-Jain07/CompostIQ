@@ -563,6 +563,7 @@ async function stage(to, why) { if (!curB) return; await act(`batches/${curB.id}
 const notify = (title, body) => { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification(title, { body, icon: '/icons/logo.svg' }); };
 (function stream() {
   const es = new EventSource('/api/stream');
+  es.onerror = () => { if (es.readyState === 2 && !S.poll) S.poll = setInterval(() => { if (!document.hidden) refresh(false); }, 6000); };   // serverless host: poll instead of live push
   es.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     const d = m.data || {};

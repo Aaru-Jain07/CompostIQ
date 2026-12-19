@@ -164,3 +164,8 @@ tests/test_compostiq.py
 ## Sources
 
 Mumbai waste volume and composition: Free Press Journal (Oct 2025). Bulk-generator rule and compliance: BMC via Free Press Journal. Kanjurmarg methane plume: IndiaSpend / Newslaundry (Jun 2026). Photos: Wikimedia Commons under free licences, fetched once and credited at `/credits`. Satellite imagery: Esri World Imagery. Buildings and roads: © OpenStreetMap contributors.
+
+## Deploying
+
+- **Render (full experience, recommended):** New → Blueprint → this repo. Uses `render.yaml` + `Dockerfile`: one always-on server with live push updates and a background simulator.
+- **Vercel (works too):** import the repo, framework preset "Other", no build command. `vercel.json` sends every URL to `api/index.py`. On Vercel the app runs in serverless mode: the demo world is built in `/tmp` on each cold start, the simulator advances on each request instead of in the background, the dashboard refreshes every few seconds instead of live push, and sign-in uses signed tokens. Set `COMPOSTIQ_SESSION_KEY` (any long random string) in Vercel's environment variables so sign-ins survive redeploys.

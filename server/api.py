@@ -1,6 +1,8 @@
 """HTTP API + static files. stdlib ThreadingHTTPServer, JSON in/out, SSE for live updates.
 Least-privilege RBAC on every route (platform admin / society admin / operator / buyer); every mutation is audited.
 Devices authenticate with an HMAC-SHA256 signature over the exact body bytes - no session, no password on the ESP32."""
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -27,7 +29,8 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
         ".ico": "image/x-icon", ".md": "text/plain; charset=utf-8", ".woff2": "font/woff2", ".wav": "audio/wav", ".ino": "text/plain; charset=utf-8",
         ".txt": "text/plain; charset=utf-8"}
 PHOTOS = json.load(open(os.path.join(C.DATA, "photos.json"), encoding="utf-8")) if os.path.exists(os.path.join(C.DATA, "photos.json")) else []
-PHOTO_META = os.path.join(C.DATA, "photo_credits.json")
+PHOTO_META = os.path.join(C.RW, "photo_credits.json")
+PHOTO_DIR = os.path.join(C.RW, "photos") if C.SERVERLESS else os.path.join(C.WEB, "photos")
 STARTED = time.time()
 
 
@@ -74,7 +77,28 @@ def batch_scoped(user, bid):
 
 
 # ---------------- auth helpers ----------------
+def _skey():
+    return hashlib.sha256((C.env("COMPOSTIQ_SESSION_KEY") or "compostiq-demo-session-key|" + C.ROOT).encode()).digest()
+
+
+def signed_session(uid):
+    exp = int(time.time()) + 7 * 86400
+    body = f"{uid}.{exp}"
+    return body + "." + hmac.new(_skey(), body.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def check_signed(tok):
+    try:
+        uid, exp, sig = tok.split(".")
+        ok = hmac.compare_digest(hmac.new(_skey(), f"{uid}.{exp}".encode(), hashlib.sha256).hexdigest()[:32], sig) and int(exp) > time.time()
+        return int(uid) if ok else None
+    except Exception:
+        return None
+
+
 def make_session(uid):
+    if C.SERVERLESS:
+        return signed_session(uid)      # any serverless instance can verify it (no shared session table)
     tok = new_token()
     with tx() as c:
         c.execute("INSERT INTO sessions VALUES(?,?,?)", (sha(tok), uid, iso(now() + timedelta(days=7))))
@@ -220,7 +244,7 @@ def prefetch_photos():
     def run():
         for p in PHOTOS:
             try:
-                fetch_photo(p, os.path.join(C.WEB, "photos", p["slug"] + ".jpg"))
+                fetch_photo(p, os.path.join(PHOTO_DIR, p["slug"] + ".jpg"))
             except Exception:
                 pass
     threading.Thread(target=run, daemon=True).start()
@@ -297,9 +321,12 @@ class Handler(BaseHTTPRequestHandler):
         else:
             for part in (self.headers.get("Cookie") or "").split(";"):
                 if part.strip().startswith("compostiq_s="):
-                    tok = part.strip()[8:]
+                    tok = part.strip()[len("compostiq_s="):]
         if not tok:
             return None
+        if C.SERVERLESS:
+            uid = check_signed(tok)
+            return q1("SELECT * FROM users WHERE id=?", (uid,)) if uid else None
         s = q1("SELECT * FROM sessions WHERE token_hash=?", (sha(tok),))
         if not s or parse(s["expires_at"]) < now():
             return None
@@ -350,7 +377,9 @@ class Handler(BaseHTTPRequestHandler):
                 f"{k}: {v['title']} - {v['artist']} - {v['license']} - {v['page']}" for k, v in cr.items()) if cr else "Photos not fetched yet (needs internet once)."
             return self.send_bytes(txt.encode(), "text/plain; charset=utf-8")
         if path.startswith("/photos/"):
-            fn = os.path.join(C.WEB, path.lstrip("/"))
+            fn = os.path.join(PHOTO_DIR, os.path.basename(path))
+            if not os.path.exists(fn) and os.path.exists(os.path.join(C.WEB, path.lstrip("/"))):
+                fn = os.path.join(C.WEB, path.lstrip("/"))
             if not os.path.exists(fn):
                 slug = os.path.splitext(os.path.basename(path))[0]
                 p = next((x for x in PHOTOS if x["slug"] == slug), None)
@@ -380,7 +409,13 @@ class Handler(BaseHTTPRequestHandler):
     def api(self, m, path, qs):
         ip = self.client_address[0]
         seg = path[5:].strip("/").split("/")
+        if C.SERVERLESS:
+            jobs.catch_up()
         if seg[0] == "stream":
+            if C.SERVERLESS:                    # no long-lived connections on serverless: 204 tells the browser to stop and poll instead
+                self.send_response(204)
+                self.end_headers()
+                return
             return self.stream()
         if seg[0] == "device":
             return self.device(m, seg[1:], qs)

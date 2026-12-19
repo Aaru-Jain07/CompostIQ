@@ -128,5 +128,35 @@ def loop():
         time.sleep(0.5)
 
 
+_CU = threading.Lock()
+_last = {"sim": 0.0, "refresh": 0.0, "intake": 0.0, "seen": 0.0}
+
+
+def catch_up():
+    """Serverless replacement for the background loop: each request advances the world if it is due (never blocks on a busy tick)."""
+    if not _CU.acquire(blocking=False):
+        return
+    try:
+        t = time.time()
+        if C.SIM_ENABLED and t - _last["sim"] > 4:
+            _last["sim"] = t
+            sim_tick()
+            STATS["ticks"] += 1
+            STATS["last_tick"] = iso()
+        if C.SIM_ENABLED and C.DEMO_MODE and t - _last["intake"] > 150:
+            _last["intake"] = t
+            if _last["seen"]:
+                demo_intake()
+            _last["seen"] = t
+        if t - _last["refresh"] > 60:
+            _last["refresh"] = t
+            refresh_batches()
+    except Exception as e:
+        STATS["errors"] += 1
+        print("[catch-up]", type(e).__name__, e)
+    finally:
+        _CU.release()
+
+
 def start():
     threading.Thread(target=loop, daemon=True, name="compostiq-jobs").start()

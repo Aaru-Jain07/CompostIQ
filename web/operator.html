@@ -159,6 +159,7 @@ $('#saveInsp').onclick = async () => {
 await load(); flush();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const es = new EventSource('/api/stream');
+es.onerror = () => { if (es.readyState === 2 && !window.__poll) window.__poll = setInterval(() => { if (!document.hidden) load(); }, 8000); };
 let lt = 0; es.onmessage = e => { const m = JSON.parse(e.data); if (m.kind === 'reading' && U && m.data.unit === U.id && m.data.chamber === 'DRUM') { $('#gT').textContent = m.data.t ?? '—'; $('#gM').textContent = m.data.m ?? '—'; $('#gW').textContent = m.data.w ?? '—'; }
   if (m.kind === 'alert' && m.data.unit === (U && U.id)) toast(m.data.msg, { kind: m.data.severity === 'CRITICAL' ? 'bad' : 'warn' }); if (Date.now() - lt > 15000 && ['action', 'recheck', 'intake'].includes(m.kind)) { lt = Date.now(); load(); } };
 </script>

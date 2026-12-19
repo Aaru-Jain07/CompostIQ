@@ -11,7 +11,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from .config import DATA, env
+from .config import RW as DATA, env
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no DST: fixed offset works on every OS
 

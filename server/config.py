@@ -5,6 +5,13 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 DATA = os.path.join(ROOT, "data")
+# Serverless (Vercel): read-only code folder, short-lived instances. Writable files go to /tmp, background loops become
+# request-driven "catch-up" ticks, live updates fall back to polling, sessions are signed tokens any instance can verify.
+SERVERLESS = bool(os.environ.get("VERCEL") or os.environ.get("COMPOSTIQ_SERVERLESS"))
+RW = "/tmp/compostiq" if SERVERLESS else DATA
+if SERVERLESS:
+    os.makedirs(RW, exist_ok=True)
+    os.environ.setdefault("COMPOSTIQ_DB", os.path.join(RW, "compostiq.db"))
 
 
 def _load_env():

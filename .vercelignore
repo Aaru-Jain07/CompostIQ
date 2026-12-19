@@ -1,0 +1,4 @@
+data/*.db*
+data/devices.local.json
+data/.datakey
+tests/

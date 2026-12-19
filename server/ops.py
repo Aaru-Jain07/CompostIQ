@@ -241,7 +241,10 @@ def request_action(unit_id, kind, amount, actor, role, auto=False, reason="", id
                       (b["id"], unit_id, iso(), "INTERLOCK", json.dumps({"kind": kind, "amount": amount, "failed": [x["why"] for x in lock["checks"] if not x["ok"]]}), actor, 1 if auto else 0))
     bus.publish("action", {"unit": unit_id, "kind": kind, "status": status, "id": aid})
     if status == "QUEUED" and u["mode"] == "SIM" and not (u["last_real"] and age_s(u["last_real"]) < 600):
-        threading.Timer(2.5, lambda: sim_device_ack(aid)).start()      # the simulated unit picks it up like firmware would
+        if C.SERVERLESS:
+            sim_device_ack(aid)                                          # serverless: no timers survive the response
+        else:
+            threading.Timer(2.5, lambda: sim_device_ack(aid)).start()      # the simulated unit picks it up like firmware would
     return {"action": q1("SELECT * FROM actions WHERE id=?", (aid,)), "lock": lock}
 
 
@@ -760,8 +763,20 @@ def sandbox_checkout(gateway_order, outcome="success"):
             handle_webhook(body, sign(body), "compostiq-sandbox")
         except Exception as e:
             print("[sandbox webhook]", e)
-    threading.Thread(target=fire, daemon=True).start()
+    if C.SERVERLESS:
+        _fire_now(gateway_order, outcome)
+    else:
+        threading.Thread(target=fire, daemon=True).start()
     return {"ok": True, "note": "Sandbox gateway will post a signed webhook in ~1 s"}
+
+
+def _fire_now(gateway_order, outcome):
+    pay = q1("SELECT * FROM payments WHERE gateway_order=?", (gateway_order,))
+    if not pay:
+        return
+    body = json.dumps({"event": "payment.captured" if outcome == "success" else "payment.failed", "event_id": "evt_" + secrets.token_hex(8),
+                       "payload": {"order_id": gateway_order, "payment_id": "sbx_pay_" + secrets.token_hex(7), "amount": int(round(pay["amount"] * 100))}}).encode()
+    handle_webhook(body, sign(body), "compostiq-sandbox")
 
 
 def handle_webhook(raw, signature, source="compostiq-sandbox"):
