@@ -383,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
             if not os.path.exists(fn):
                 slug = os.path.splitext(os.path.basename(path))[0]
                 p = next((x for x in PHOTOS if x["slug"] == slug), None)
-                if not p or not fetch_photo(p, fn):
+                if not p or C.SERVERLESS or not fetch_photo(p, fn):    # serverless: the browser loads photos from Wikimedia directly
                     return self.send_bytes(b"photo unavailable", "text/plain", status=404)
         base = C.WEB
         if path.startswith("/firmware/") or path.startswith("/docs/"):

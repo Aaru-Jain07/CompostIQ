@@ -31,11 +31,11 @@ void main(){
     float lift = 0.5 + 0.5 * sin(ph);
     float phi = -1.5708 + sin(ph) * 0.95 + (lift > 0.92 ? (lift - 0.92) * 9.0 : 0.0);
     p = vec3(x, sin(phi) * r, cos(phi) * r);
-    size = 3.2 + fract(th * 3.7) * 3.4;
+    size = 2.6 + fract(th * 3.7) * 2.6;
     col.rgb += heat * 0.22 * vec3(1.0, 0.45, 0.1) * (1.0 - r);
   } else if (kind > 1.5 && kind < 2.5) {   // auger helix
     float u = p.x; float rr = p.y; float a2 = u * 18.85 + ang * 2.0;
-    p = vec3(-1.25 + u * 2.5, sin(a2) * rr, cos(a2) * rr); size = 4.5;
+    p = vec3(-1.18 + u * 2.36, sin(a2) * rr, cos(a2) * rr); size = rr > 0.2 ? 2.6 : 2.0;
   } else if (kind > 2.5 && kind < 3.5) {   // steam / droplets: rise or fall over time
     float life = fract(T * (0.06 + p.y * 0.05) + p.z);
     if (p.x > 0.0) { p = vec3(p.z * 2.4 - 1.2, 0.55 + life * 1.3, sin(p.y * 40.0 + T) * 0.25); col.a = (1.0 - life) * heat; size = 9.0 + life * 16.0; }
@@ -57,10 +57,10 @@ function prog(gl, vs, fs) {
   return p;
 }
 
-export function createCore(canvas, { labels = {}, onPeel } = {}) {
+export function createCore(canvas, { labels = {}, onPeel, controlled = false } = {}) {
   let gl = null;
   try { gl = canvas.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
-  const state = { temp: 56, moist: 54, weight: 40, hover: 0, yaw: -0.5, pitch: 0.18, ty: -0.5, tp: 0.18, ang: 0, speed: 0.25, peels: [], running: true, visible: true };
+  const state = { temp: 56, moist: 54, weight: 40, hover: 0, yaw: -0.5, pitch: 0.18, ty: -0.5, tp: 0.18, dist: 6.6, td: 6.6, ang: 0, speed: 0.25, peels: [], running: true, visible: true, fill: 1 };
   const R = 1.0, L = 2.6;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const soils = ['#3A2616', '#5B3A22', '#8A5A35', '#6E4A2C', '#2A1B10', '#9C6B42'].map(hex);
@@ -70,7 +70,9 @@ export function createCore(canvas, { labels = {}, onPeel } = {}) {
     const r = Math.sqrt(Math.random()) * 0.92, fresh = Math.random() < 0.07, c = fresh ? hex(Math.random() < .5 ? '#7CFF6B' : '#FF9F43') : soils[i % soils.length];
     pts.push([r, rnd(0, Math.PI * 2), rnd(-L / 2 + .08, L / 2 - .08), 1, c[0], c[1], c[2], 1]);
   }
-  for (let i = 0; i < 420; i++) { const u = i / 420; pts.push([u, 0.62, 0, 1, 0.83, 1, 0.35, 2]); pts.push([u, 0.12, 0, 1, 0.55, 0.62, 0.5, 2]); }
+  const AUG = 1300;
+  for (let i = 0; i < AUG; i++) { const u = i / AUG; pts.push([u, 0.5, 0, 1, 0.83, 1, 0.35, 2]); if (i % 3 === 0) pts.push([u, 0.07, 0, 1, 0.62, 0.7, 0.55, 2]); }
+  const AUGN = pts.length - N;
   const steamN = 70, dropN = 50;
   for (let i = 0; i < steamN; i++) pts.push([1, Math.random(), Math.random(), 1, 1, 1, 1, 3]);
   for (let i = 0; i < dropN; i++) pts.push([-1, Math.random(), Math.random(), 1, 0.31, 0.76, 0.97, 3]);
@@ -85,13 +87,18 @@ export function createCore(canvas, { labels = {}, onPeel } = {}) {
     for (let s = 0; s < seg; s++) { const a0 = s / seg * Math.PI * 2, a1 = (s + 1) / seg * Math.PI * 2; if (k > 0 && k < 10 && Math.cos(a0) > 0.35) continue; line([x, Math.sin(a0) * R, Math.cos(a0) * R], [x, Math.sin(a1) * R, Math.cos(a1) * R], k === 0 || k === 10 ? rim : shell); }
   }
   for (let s = 0; s < 28; s++) { const a = s / 28 * Math.PI * 2; if (Math.cos(a) > 0.35) continue; line([-L / 2, Math.sin(a) * R, Math.cos(a) * R], [L / 2, Math.sin(a) * R, Math.cos(a) * R], shell); }
-  line([-L / 2 - .25, 0, 0], [L / 2 + .25, 0, 0], [0.83, 1, 0.35, 0.8]);
-  for (const x of [-1.05, 1.05]) { line([x, 0, 0], [x - .35, -1.55, .35], legC); line([x, 0, 0], [x + .35, -1.55, -.35], legC); line([x, 0, 0], [x - .35, -1.55, -.35], legC); }
-  line([-1.6, -1.6, -.6], [1.6, -1.6, -.6], legC); line([-1.6, -1.6, .6], [1.6, -1.6, .6], legC); line([-1.6, -1.6, -.6], [-1.6, -1.6, .6], legC); line([1.6, -1.6, -.6], [1.6, -1.6, .6], legC);
-  line([-1.6, -1.68, -.6], [1.6, -1.68, -.6], [1, .71, .28, .9]); line([-1.6, -1.68, .6], [1.6, -1.68, .6], [1, .71, .28, .9]);
+  const cutA = Math.acos(0.35), edge = [0.83, 1, 0.35, 0.85];          // the cut-away window edges, so the open front reads clearly
+  for (const a of [cutA, -cutA]) line([-L / 2, Math.sin(a) * R, Math.cos(a) * R], [L / 2, Math.sin(a) * R, Math.cos(a) * R], edge);
+  line([-L / 2 - .22, 0, 0], [L / 2 + .22, 0, 0], [0.83, 1, 0.35, 0.8]);
+  // cradle: two A-frames from the drum's underside to a base plate standing on four load cells
+  const BY = -1.55, BX = 1.45, BZ = .55;
+  for (const x of [-1.0, 1.0]) { line([x, -R * .82, -.55], [x - .1, BY, -BZ], legC); line([x, -R * .82, .55], [x - .1, BY, BZ], legC); line([x, -R * .82, -.55], [x, -R * .82, .55], legC); }
+  for (const [a, b] of [[[-BX, BY, -BZ], [BX, BY, -BZ]], [[-BX, BY, BZ], [BX, BY, BZ]], [[-BX, BY, -BZ], [-BX, BY, BZ]], [[BX, BY, -BZ], [BX, BY, BZ]]]) line(a, b, legC);
+  for (const x of [-BX + .15, BX - .15]) for (const z of [-BZ + .12, BZ - .12]) { const c = [1, .71, .28, .95], h = .07; line([x - h, BY - .08, z], [x + h, BY - .08, z], c); line([x, BY, z], [x, BY - .08, z], c); }
+  line([-BX, BY - .1, BZ], [BX, BY - .1, BZ], [1, .71, .28, .55]);
   line([0.35, 1.45, 0.05], [0.35, -0.35, 0.05], [1, .71, .28, 1]);            // DS18B20 probe through the top hatch
   line([-0.45, 1.25, 0.1], [-0.45, -0.25, 0.1], [0.31, .76, .97, 1]);        // capacitive moisture probe
-  const anchors = { temp: [0.35, 0.15, 0.05], moist: [-0.45, 1.05, 0.1], weight: [-1.6, -1.68, 0.6], auger: [-1.25, 0, 0] };
+  const anchors = { temp: [0.35, 0.15, 0.05], moist: [-0.45, 1.05, 0.1], weight: [0.9, -1.63, 0.55], auger: [-1.18, 0, 0] };
 
   let draw = null, M = null;
   if (gl) {
@@ -118,12 +125,12 @@ export function createCore(canvas, { labels = {}, onPeel } = {}) {
         gl.bindBuffer(gl.ARRAY_BUFFER, vb);
         gl.enableVertexAttribArray(loc('a')); gl.vertexAttribPointer(loc('a'), 4, gl.FLOAT, false, 32, 0);
         gl.enableVertexAttribArray(loc('c')); gl.vertexAttribPointer(loc('c'), 4, gl.FLOAT, false, 32, 16);
-        gl.drawArrays(gl.POINTS, 0, N + 840);
+        gl.drawArrays(gl.POINTS, 0, Math.round(N * state.fill) + 0); gl.drawArrays(gl.POINTS, N, AUGN);
         // steam tinted by heat, droplets by moisture (only when moisture matters)
         gl.disableVertexAttribArray(loc('c')); gl.vertexAttrib4f(loc('c'), tc[0], tc[1], tc[2], 3);
-        if (state.temp > 44) gl.drawArrays(gl.POINTS, N + 840, steamN);
+        if (state.temp > 44) gl.drawArrays(gl.POINTS, N + AUGN, steamN);
         gl.enableVertexAttribArray(loc('c'));
-        if (state.moist > 58 || state.spraying) gl.drawArrays(gl.POINTS, N + 840 + steamN, dropN);
+        if (state.moist > 58 || state.spraying) gl.drawArrays(gl.POINTS, N + AUGN + steamN, dropN);
         if (state.peels.length) {
           const arr = new Float32Array(state.peels.length * 8);
           state.peels.forEach((p, i) => arr.set([p.x, p.y, p.z, 1, p.c[0], p.c[1], p.c[2], 4], i * 8));
@@ -149,25 +156,26 @@ export function createCore(canvas, { labels = {}, onPeel } = {}) {
   const box = canvas.parentElement;
   const size = () => { const r = box.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio || 1, 1.5); canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr); };
   size(); addEventListener('resize', size);
-  box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; state.ty = -0.5 + x * 1.1; state.tp = 0.18 + y * 0.5; state.hover = 1; }, { passive: true });
-  box.addEventListener('pointerleave', () => { state.hover = 0; state.ty = -0.5; state.tp = 0.18; });
-  box.addEventListener('click', () => peel(14));
+  if (!controlled) box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; state.ty = -0.5 + x * 1.1; state.tp = 0.18 + y * 0.5; state.hover = 1; }, { passive: true });
+  if (!controlled) { box.addEventListener('pointerleave', () => { state.hover = 0; state.ty = -0.5; state.tp = 0.18; }); box.addEventListener('click', () => peel(14)); }
   function peel(n) { for (let i = 0; i < n; i++) state.peels.push({ x: rnd(-1, 1), y: rnd(1.8, 2.8), z: rnd(-.3, .3), v: 0, c: hex(['#FF9F43', '#7CFF6B', '#D4FF5A', '#C98B5B'][i % 4]) }); onPeel && onPeel(); }
   const lab = Object.fromEntries(Object.entries(labels).filter(([, v]) => v));
   let last = performance.now(), raf = 0;
   function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
-    state.yaw += (state.ty - state.yaw) * (1 - Math.exp(-dt * 4)); state.pitch += (state.tp - state.pitch) * (1 - Math.exp(-dt * 4));
+    state.yaw += (state.ty - state.yaw) * (1 - Math.exp(-dt * 4)); state.pitch += (state.tp - state.pitch) * (1 - Math.exp(-dt * 4)); state.dist += (state.td - state.dist) * (1 - Math.exp(-dt * 4));
     const target = 0.25 + state.hover * 1.6 + (state.stirring ? 2.5 : 0);
     state.speed += (target - state.speed) * (1 - Math.exp(-dt * 2.5)); state.ang += state.speed * dt * (RM ? 0 : 1);
     state.peels.forEach(p => { p.v += dt * 4.5; p.y -= p.v * dt; }); state.peels = state.peels.filter(p => p.y > -0.4);
     const asp = canvas.width / canvas.height;
-    const P = persp(asp < 1 ? 0.95 : 0.72, asp, 0.1, 50), V = mul(trans(0, 0.1, -6.6), mul(rotX(state.pitch), rotY(state.yaw)));
+    const P = persp(asp < 1 ? 0.95 : 0.72, asp, 0.1, 50), V = mul(trans(0, 0.1, -state.dist), mul(rotX(state.pitch), rotY(state.yaw)));
     M = mul(P, V);
     if (draw) draw(now / 1000); else draw2d();
     for (const [k, node] of Object.entries(lab)) {
       const a = anchors[k]; if (!a) continue; const s = xf(M, a);
-      node.style.transform = `translate3d(${(s[0] * .5 + .5) * box.clientWidth}px,${(-s[1] * .5 + .5) * box.clientHeight}px,0)`;
+      const bw = box.clientWidth, bh = box.clientHeight, lw = node.offsetWidth || 150, lh = node.offsetHeight || 44;   // keep every label inside the frame
+      const lx = Math.max(22, Math.min(bw - lw - 6, (s[0] * .5 + .5) * bw)), ly = Math.max(lh / 2 + 4, Math.min(bh - lh / 2 - 4, (-s[1] * .5 + .5) * bh));
+      node.style.transform = `translate3d(${lx.toFixed(1)}px,${(ly - lh / 2).toFixed(1)}px,0)`;
     }
     raf = state.running && state.visible ? requestAnimationFrame(frame) : 0;
   }
@@ -180,6 +188,7 @@ export function createCore(canvas, { labels = {}, onPeel } = {}) {
     set(d) { if (d.temp != null) state.temp = d.temp; if (d.moist != null) state.moist = d.moist; if (d.weight != null) state.weight = d.weight; },
     stir(ms = 2500) { state.stirring = true; setTimeout(() => { state.stirring = false; }, ms); },
     spray(ms = 2200) { state.spraying = true; setTimeout(() => { state.spraying = false; }, ms); },
+    view(v) { if (v.yaw != null) state.ty = v.yaw; if (v.pitch != null) state.tp = v.pitch; if (v.dist != null) state.td = v.dist; if (v.fill != null) state.fill = Math.max(.05, Math.min(1, v.fill)); if (v.speed != null) state.hover = v.speed; },
     peel, state, stop() { state.running = false; cancelAnimationFrame(raf); io.disconnect(); },
   };
 }

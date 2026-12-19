@@ -4,13 +4,20 @@ import { el, $, $$, api, cursor, magnetic, createVermi, RM, scrambleOnView } fro
 import { createTour } from './tour.js';
 import { initStory } from './story.js';
 import { createCore, tempColor } from './core3d.js';
+import { PHOTOS } from './photos-data.js';
+import { initJourney } from './journey.js';
+import { initMotion } from './motion.js';
 
 apply(); cursor(); magnetic();
 $('#langSlot').appendChild(langSelect());
 Sound.bindButton($('#sndBtn'));
+try { initMotion(); } catch (e) { console.warn('[motion]', e); }
 try { scrambleOnView(); } catch (e) {}
 
-const [cfg, stats] = await Promise.all([api('config').catch(() => ({ photos: [] })), api('public/stats').catch(() => null)]);
+// NOTHING here waits on the API: the film, the 3D and every section start at once; live numbers fill in when they arrive
+let cfg = { photos: PHOTOS }, stats = null;
+const cfgP = api('config').then(c => (cfg = { ...c, photos: PHOTOS })).catch(() => cfg);
+const statsP = api('public/stats').then(s => (stats = s)).catch(() => null);
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
 
 // ---------------- hero: God's-eye ad (once per tab) -> hero copy + the live CompostIQ Core ----------------
@@ -18,15 +25,17 @@ const filmOnce = (() => { const q = new URLSearchParams(location.search); if (q.
 try { sessionStorage.setItem('compostiq_film', '1'); } catch (e) {}
 document.body.classList.toggle('filming', filmOnce);
 const heroOn = () => { $('#heroCopy').classList.add('on'); $('#cue').classList.add('on'); $('#nav').classList.remove('hide'); $('#coreHero').classList.add('on'); document.body.classList.remove('filming'); };
-createTour($('#home'), cfg.photos || [], {
+const facts = [];
+statsP.then(s => { if (s) facts.push([fmt(s.processed_kg), t('ad_stat1')], [fmt(s.readings), t('ad_stat2')], [fmt(s.audit_blocks), t('ad_stat3')]); });
+createTour($('#home'), PHOTOS, {
   film: filmOnce,
-  facts: [[fmt(stats ? stats.processed_kg : 0), t('ad_stat1')], [fmt(stats ? stats.readings : 0), t('ad_stat2')], [fmt(stats ? stats.audit_blocks : 0), t('ad_stat3')]],
+  facts,
   onFilmEnd: heroOn,
 });
 if (!filmOnce) setTimeout(heroOn, 300);
 const lb = s => s && $('#livebar').replaceChildren(el('span', { class: 'badge-live' + (s.demo ? ' demo' : ''), text: s.demo ? 'DEMO WORLD · LIVE' : 'LIVE' }),
   `${s.societies} societies · ${s.units} units (${s.real_units} real) · ${fmt(s.processed_kg)} kg processed · ${fmt(s.produced_kg)} kg compost · ${fmt(s.readings)} readings · ${fmt(s.audit_blocks)} audit blocks`);
-lb(stats);
+statsP.then(lb);
 
 // the signature element: live drum
 const core = createCore($('#coreCv'), { labels: { temp: $('#labTemp'), moist: $('#labMoist'), weight: $('#labWeight') }, onPeel: () => Sound.sfx('tick') });
@@ -41,7 +50,9 @@ async function liveTick() {
   $('#coreSrc').textContent = `${d.data_mode === 'REAL' ? '● REAL ESP32' : '◌ SIMULATED'} · ${d.society} (${d.area}) · ${d.batch ? d.batch.code + ' day ' + d.batch.age_days : ''} · ${d.connectivity}`;
   return d;
 }
-let live = await liveTick();
+let live = null;
+liveTick().then(d => { live = d; renderLive(d); });
+try { initJourney(); } catch (e) { console.warn('[journey]', e); }
 setInterval(async () => { if (document.hidden) return; live = await liveTick() || live; renderLive(live); }, 5000);
 
 // ---------------- nav, progress, reveal ----------------
@@ -117,25 +128,30 @@ function renderLive(d) {
     $('#spark').innerHTML = `<rect x="0" y="${YM(60)}" width="600" height="${YM(45) - YM(60)}" fill="rgba(79,195,247,.08)"/><path d="${path(YT, 't')}" class="sp-t"/><path d="${path(YM, 'm')}" class="sp-m"/>`;
   }
 }
-renderLive(live);
 {
   const st = { lid: 0, stale: 0, off: 0 };
-  const bind = (id, k) => { const b = $(id); b.addEventListener('click', () => { st[k] ^= 1; b.setAttribute('aria-pressed', st[k] ? 'true' : 'false'); Sound.sfx('tick'); }); };
+  let pv = 0; const preview = () => { clearTimeout(pv); pv = setTimeout(() => run('SPRAY', true), 140); };
+  const bind = (id, k) => { const b = $(id); b.addEventListener('click', () => { st[k] ^= 1; b.setAttribute('aria-pressed', st[k] ? 'true' : 'false'); Sound.sfx('tick'); preview(); }); };
   bind('#ilLid', 'lid'); bind('#ilStale', 'stale'); bind('#ilOff', 'off');
-  $('#ilM').addEventListener('input', e => $('#ilMo').textContent = e.target.value);
-  $('#ilA').addEventListener('input', e => $('#ilAo').textContent = e.target.value);
-  async function run(kind) {
+  const paint = () => { const m = +$('#ilM').value; $('#ilM').style.setProperty('--p', ((m - 20) / 60 * 100) + '%'); $('#ilM').classList.toggle('hot', m >= 55); };
+  $('#ilM').addEventListener('input', e => { $('#ilMo').textContent = e.target.value; paint(); preview(); });
+  $('#ilA').addEventListener('input', e => { $('#ilAo').textContent = e.target.value; preview(); });
+  paint();
+  async function run(kind, dry = false) {
     const m = +$('#ilM').value, a = kind === 'SPRAY' ? +$('#ilA').value : 45;
     const r = await api('public/interlock', { body: { kind, moisture: m, amount: a, lid_open: st.lid, stale_s: st.stale ? 3600 : 60, online: !st.off, minutes_since_stir: 400, mass_kg: 32 } }).catch(() => null);
     if (!r) return;
     const ok = r.lock.ok;
-    $('#valve').classList.toggle('open', ok && kind === 'SPRAY'); $('#drops').classList.toggle('on', ok && kind === 'SPRAY');
-    if (ok && kind === 'SPRAY') core.spray(); if (ok && kind === 'STIR') core.stir();
-    $('#ilOut').replaceChildren(el('div', { class: 'vhead ' + (ok ? 'ok' : 'bad') }, ok ? `✓ ${kind} ALLOWED — queued for the device, which re-checks before running` : `✗ ${kind} REFUSED — nothing reaches the motor or pump`),
+    if (dry) { $('#ilOut').classList.add('preview'); } else { $('#ilOut').classList.remove('preview'); }
+    if (!dry) $('#valve').classList.toggle('open', ok && kind === 'SPRAY'); $('#drops').classList.toggle('on', ok && kind === 'SPRAY');
+    if (!dry) { if (ok && kind === 'SPRAY') { core.spray(); jolt('#valve'); } if (ok && kind === 'STIR') core.stir(); if (!ok) jolt('#ilOut'); }
+    $('#ilOut').replaceChildren(el('div', { class: 'vhead ' + (ok ? 'ok' : 'bad') }, (dry ? 'LIVE CHECK · ' : '') + (ok ? `✓ ${kind} ${dry ? 'WOULD BE ' : ''}ALLOWED${dry ? '' : ' — queued for the device, which re-checks before running'}` : `✗ ${kind} ${dry ? 'WOULD BE ' : ''}REFUSED — nothing reaches the motor or pump`)),
       ...r.lock.checks.map(c => el('div', { class: 'chk ' + (c.ok ? 'ok' : 'bad') }, el('b', { text: c.ok ? '✓' : '✗' }), el('span', { class: 'mono', text: c.rule }), el('em', { text: c.why }))));
     $('#ilRec').textContent = r.recommendations.length ? 'Engine says: ' + r.recommendations.map(x => `${x.title} — ${x.reason}`).slice(0, 2).join(' · ') : `At ${m}% moisture the engine recommends no correction.`;
-    Sound.sfx(ok ? 'ok' : 'bad');
+    if (!dry) Sound.sfx(ok ? 'ok' : 'bad');
   }
+  function jolt(sel) { const n = $(sel); if (!n) return; n.classList.remove('jolt'); void n.offsetWidth; n.classList.add('jolt'); }
+  run('SPRAY', true);
   $('#ilSpray').addEventListener('click', () => run('SPRAY')); $('#ilStir').addEventListener('click', () => run('STIR'));
 }
 
@@ -159,8 +175,8 @@ renderLive(live);
 }
 
 // ---------------- 05: passport QR, buyer matches, signed receipt ----------------
-{
-  const story = await api('public/story').catch(() => null);
+(async () => {
+  const story = await api('public/story').catch(() => null); await cfgP;
   const code = 'MT-0004', url = (cfg.public_url || location.origin) + '/p/' + code;
   $('#passQr').innerHTML = `<img src="/api/qr?d=${encodeURIComponent(url)}&s=5" alt="QR code for batch ${code}" width="170" height="170">`;
   $('#passLink').href = '/p/' + code;
@@ -174,9 +190,8 @@ renderLive(live);
   const km = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon); return 2 * R * Math.asin(Math.sqrt(Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2)); };
   $('#matchList').replaceChildren(...buyers.map(b => ({ ...b, km: km(P, b) })).sort((a, b) => a.km - b.km).slice(0, 4).map((b, i) =>
     el('div', { class: 'mrow' }, el('b', { class: 'num', text: `#${i + 1}` }), el('div', {}, el('div', { text: b.name }), el('small', { class: 'mut', text: `${b.kind} · ${b.area} · ${b.km.toFixed(1)} km` })))));
-  const dl = await api('config').then(c => c).catch(() => null);
-  $('#buyerDemo').addEventListener('click', async e => { e.preventDefault(); location.href = '/buyer.html?demo=1'; });
-}
+})();
+$('#buyerDemo').addEventListener('click', e => { e.preventDefault(); location.href = '/buyer.html?demo=1'; });
 function runReceipt() {
   const lines = ['order ORD-0011 · 18.0 kg · ₹324.00', 'buyer: Green Leaf Nursery (Powai, 1.6 km)', 'status: PLACED → awaiting gateway', 'webhook payment.captured received',
     'HMAC-SHA256 … ✓ MATCH', 'amount ₹324.00 = order ₹324.00 ✓', 'event id not seen before ✓', 'status: PAID · receipt RCPT-00011', 'lot LOT-0004: 18.0 kg released'];

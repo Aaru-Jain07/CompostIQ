@@ -45,6 +45,22 @@
 <div class="progress" aria-hidden="true"><i id="prog"></i></div>
 
 <main>
+  <!-- 00 the journey: pinned 3D drum scrubbed by scroll -->
+  <section class="journey" id="journey" aria-label="One batch, peel to soil: a 3D drum that changes as you scroll">
+    <div class="jpin">
+      <div class="jtext" id="jText"></div>
+      <div class="jstage"><canvas id="jCv"></canvas>
+        <div class="clab" id="jT"><i></i><b>— °C</b><span>core · DS18B20</span></div>
+        <div class="clab water" id="jM"><i></i><b>— %</b><span>moisture</span></div>
+        <div class="clab soil" id="jW"><i></i><b>— kg</b><span>load cell</span></div>
+      </div>
+      <div class="jrail" id="jRail" aria-hidden="true"></div>
+      <div class="jhud" aria-live="off"><div>BATCH MT-0006<b id="jhDay">Day 0</b></div><div>CORE<b id="jhT">—</b></div><div>MOISTURE<b id="jhM">—</b></div><div>MASS<b id="jhW">—</b></div></div>
+      <div class="jtag">SCROLL · ONE BATCH, PEEL TO SOIL</div>
+      <div class="jbar"><u id="jBar"></u></div>
+    </div>
+  </section>
+  <div class="scrollband" aria-hidden="true"><div class="track" id="band"><span>PEEL</span><span class="f">HEAT</span><span>WATER</span><span class="f">TURN</span><span>CURE</span><span class="f">SOIL</span><span>PEEL</span><span class="f">HEAT</span><span>WATER</span><span class="f">TURN</span><span>CURE</span><span class="f">SOIL</span><span>PEEL</span><span class="f">HEAT</span></div></div>
   <!-- 01 the problem -->
   <section class="sec" id="problem">
     <div class="wrap">

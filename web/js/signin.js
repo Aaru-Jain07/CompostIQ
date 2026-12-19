@@ -5,9 +5,12 @@ import { el, $, $$, api, cursor, magnetic, toast, RM, LITE } from './core.js';
 apply(); cursor(); magnetic();
 $('#langSlot').appendChild(langSelect()); Sound.bindButton($('#snd'));
 const next = new URLSearchParams(location.search).get('next') || '/app.html';
-const me = await api('auth/me').catch(() => ({ user: null }));
-if (me.user) location.replace(next);
-const cfg = await api('config').catch(() => ({ providers: {} }));
+// nothing blocks the form: session check + config run in parallel, and the command centre is prefetched while you type
+api('auth/me').then(m => { if (m.user) location.replace(next); }).catch(() => {});
+let cfg = { providers: {} };
+const cfgP = api('config').then(c => (cfg = c)).catch(() => cfg);
+for (const [rel, href, as] of [['prefetch', '/app.html'], ['modulepreload', '/js/app.js'], ['modulepreload', '/js/core3d.js'], ['modulepreload', '/js/geo3d.js'], ['prefetch', '/css/app.css', 'style'], ['prefetch', '/css/cc.css', 'style'], ['prefetch', '/operator.html']]) {
+  const l = document.createElement('link'); l.rel = rel; l.href = href; if (as) l.as = as; document.head.appendChild(l); }
 
 // ---------- audit tape: the session prints its own trail (topic: every action logged) ----------
 const tape = $('#tape'); let lines = 0;
@@ -143,7 +146,7 @@ function enter(r) {
   $('#doors').classList.add('close');
   document.body.appendChild(el('div', { class: 'grantw' }, el('span', { class: 'stamp on', text: 'access granted' })));
   const phone = matchMedia('(max-width: 820px)').matches;
-  setTimeout(() => location.href = r.user.role === 'BUYER' ? '/buyer.html' : r.user.role === 'OPERATOR' && (phone || next === '/operator.html') ? '/operator.html' : (r.new ? '/app.html?tour=1' : next), 900);
+  setTimeout(() => location.href = r.user.role === 'BUYER' ? '/buyer.html' : r.user.role === 'OPERATOR' && (phone || next === '/operator.html') ? '/operator.html' : (r.new ? '/app.html?tour=1' : next), RM ? 0 : 380);
 }
 $('#f-main').addEventListener('submit', async e => {
   e.preventDefault(); $('#err').textContent = '';
@@ -173,7 +176,8 @@ $('#f-phone').addEventListener('submit', async e => {
 $('#f-otp').addEventListener('submit', async e => { e.preventDefault(); try { enter(await api('auth/phone/verify', { body: { phone: $('#phone').value, code: $('#otp').value.trim() } })); } catch (err) { $('#perr').textContent = err.message; denied('bad OTP'); } });
 
 // ---------- providers: real when keys exist, honest sheet otherwise ----------
-const P = { ...(cfg.oauth || {}), google: !!cfg.google_client_id };
+let P = {};
+cfgP.then(() => { P = { ...(cfg.oauth || {}), google: !!cfg.google_client_id }; initGoogle(); });
 function sheet(name) {
   $('#shK').textContent = name.toUpperCase() + ' SIGN-IN'; $('#shH').textContent = 'Not configured on this server';
   $('#shP').textContent = name === 'apple' ? 'Sign in with Apple needs a paid Apple developer key. Add it in production.' : `Add ${name === 'google' ? 'GOOGLE_CLIENT_ID' : name === 'github' ? 'GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET' : 'MICROSOFT_CLIENT_ID + MICROSOFT_CLIENT_SECRET'} to .env and restart.`;
@@ -187,7 +191,7 @@ $$('.soc button').forEach(b => b.addEventListener('click', () => {
   if ((p === 'github' || p === 'microsoft') && P[p]) { location.href = `/api/auth/oauth/${p}/start`; return; }
   sheet(p);
 }));
-if (P.google && cfg.google_client_id) {
+function initGoogle() { if (!(P.google && cfg.google_client_id)) return;
   const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
   s.onload = () => { google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: async r => { try { enter(await api('auth/google', { body: { credential: r.credential } })); } catch (e) { $('#err').textContent = e.message; } } });
     google.accounts.id.renderButton($('#gsi'), { theme: 'filled_black', size: 'large', width: 340 }); };
@@ -205,9 +209,9 @@ async function typeIn([, label, email]) {
   const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
   for (const [inp, txt] of [[$('#email'), email], [$('#pw'), 'Compost@2026']]) {
     inp.focus();
-    for (const ch of txt) { inp.value += ch; inp.dispatchEvent(new Event('input', { bubbles: true })); await wait(28); }
+    for (const ch of txt) { inp.value += ch; inp.dispatchEvent(new Event('input', { bubbles: true })); await wait(7); }
   }
-  await wait(180); typing = false; $('#f-main').requestSubmit();
+  await wait(60); typing = false; $('#f-main').requestSubmit();
 }
 $('#demo').replaceChildren(...DEMO.map(d => el('button', { class: 'rc', type: 'button', onclick: e => { e.currentTarget.classList.add('typing'); typeIn(d); } },
   el('span', { class: 'av', text: d[0] }), el('div', {}, el('b', { text: d[1] }), el('span', { text: d[3] }), el('div', { class: 'k', style: { marginTop: '4px' }, text: d[2] })))));

@@ -5,6 +5,7 @@ import { Sound } from './audio.js';
 import { el, $, $$, api, toast, cursor, magnetic, scramble, createVermi, RM, inr, fmtT, idem, voiceInput } from './core.js';
 import { createCore, tempColor } from './core3d.js';
 import { makeMap, satelliteCityStyle, loadMapLibre } from './geo3d.js';
+import { enterView, confetti, ticker, autopilot, replayView, whatIf } from './cc-extras.js';
 
 apply(); cursor();
 const meR = await api('auth/me').catch(() => ({ user: null }));
@@ -15,13 +16,13 @@ const isAdmin = ME.role === 'PLATFORM_ADMIN', isSoc = ME.role === 'SOCIETY_ADMIN
 const S = { view: 'overview', unit: null, units: [], sig: {}, core: null, live: {}, chamber: 'DRUM', hours: 24 };
 const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: d, minimumFractionDigits: d });
 const ago = s => { if (s == null) return '—'; const m = Math.round(s / 60); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : (m / 60).toFixed(1) + ' h ago'; };
-const XT = { cc_units: 'Units', cc_sensors: 'Live sensors', cc_control: 'Control', cc_intake: 'Intake', cc_quality: 'Quality', cc_inventory: 'Inventory', cc_market: 'Marketplace', cc_impact: 'Impact', cc_fleet: 'Fleet map', cc_alerts: 'Alerts', cc_lab: 'Test lab', cc_audit: 'Audit', cc_settings: 'Settings', cc_batches: 'Batches' };
+const XT = { cc_units: 'Units', cc_sensors: 'Live sensors', cc_control: 'Control', cc_intake: 'Intake', cc_quality: 'Quality', cc_inventory: 'Inventory', cc_market: 'Marketplace', cc_impact: 'Impact', cc_fleet: 'Fleet map', cc_alerts: 'Alerts', cc_lab: 'Test lab', cc_audit: 'Audit', cc_settings: 'Settings', cc_batches: 'Batches', cc_replay: 'Incident replay' };
 const tt = k => { const v = t(k); return (v === k || !v) && XT[k] ? XT[k] : v; };
 const VIEWS = [
   { id: 'overview', key: 'cc_overview', ico: '◉' }, { id: 'sensors', key: 'cc_sensors', ico: '∿' }, { id: 'control', key: 'cc_control', ico: '⟳' },
   { id: 'intake', key: 'cc_intake', ico: '⚖' }, { id: 'batches', key: 'cc_batches', ico: '▦' }, { id: 'quality', key: 'cc_quality', ico: '✓' },
   { id: 'inventory', key: 'cc_inventory', ico: '▣' }, { id: 'market', key: 'cc_market', ico: '⇄' }, { id: 'impact', key: 'cc_impact', ico: '❦' },
-  { id: 'fleet', key: 'cc_fleet', ico: '⌖' }, { id: 'alerts', key: 'cc_alerts', ico: '⚠' }, { id: 'lab', key: 'cc_lab', ico: '⚗' },
+  { id: 'fleet', key: 'cc_fleet', ico: '⌖' }, { id: 'alerts', key: 'cc_alerts', ico: '⚠' }, { id: 'replay', key: 'cc_replay', ico: '▶' }, { id: 'lab', key: 'cc_lab', ico: '⚗' },
   ...(isAdmin || isSoc ? [{ id: 'audit', key: 'cc_audit', ico: '⛓' }] : []), { id: 'settings', key: 'cc_settings', ico: '⚙' },
 ];
 
@@ -34,7 +35,7 @@ const inp = (attrs = {}) => el('input', { class: 'inp sm', ...attrs });
 const tbl = (cols, rows) => el('div', { class: 'tbl' }, el('table', {}, el('thead', {}, el('tr', {}, cols.map(c => el('th', { text: c[0] })))),
   el('tbody', {}, rows.map(r => el('tr', r._click ? { onclick: r._click, style: { cursor: 'none' } } : {}, cols.map(c => el('td', {}, c[1](r))))))));
 async function act(path, body, okMsg) {
-  try { const r = await api(path, { body: body || {} }); if (okMsg) { toast(typeof okMsg === 'function' ? okMsg(r) : okMsg, { title: 'Done' }); Sound.csfx('ok'); } refresh(true); return r; }
+  try { const r = await api(path, { body: body || {} }); if (okMsg) { toast(typeof okMsg === 'function' ? okMsg(r) : okMsg, { title: 'Done' }); Sound.csfx('ok'); confetti(innerWidth - 200, 90, 30); } refresh(true); return r; }
   catch (e) { toast(e.message, { title: e.code || 'Refused', kind: 'bad', ms: 6000 }); Sound.csfx('alert'); return null; }
 }
 const conn = c => el('span', { class: 'conn ' + c, text: c });
@@ -96,6 +97,7 @@ async function doAction(unit_id, kind, amount, reason) {
     toast(st === 'REFUSED' ? 'Refused by interlock: ' + r.lock.checks.filter(c => !c.ok).map(c => c.why).join('; ') : `${kind} ${st === 'MANUAL_DONE' ? 'logged - moisture re-check in 2 min' : 'queued - the unit re-checks and runs it'}`,
       { title: st === 'REFUSED' ? 'Interlock' : kind, kind: st === 'REFUSED' ? 'bad' : '', ms: 6500 });
     if (S.core && st !== 'REFUSED') { if (kind === 'STIR') S.core.stir(); if (kind === 'SPRAY') S.core.spray(); }
+    if (st !== 'REFUSED') confetti(innerWidth - 200, 90, 26); tick.push(`${unit_id} · ${kind} ${st === 'REFUSED' ? 'refused by interlock' : 'queued'}`, st === 'REFUSED' ? 'bad' : 'ok');
     refresh(true);
   } catch (e) { toast(e.message, { kind: 'bad', title: e.code || 'Refused', ms: 6500 }); Sound.csfx('alert'); }
 }
@@ -104,12 +106,12 @@ async function doAction(unit_id, kind, amount, reason) {
 (async function bootLog() {
   const pre = $('#bootpre'); const line = (tag, cls, txt) => { pre.append(el('span', { class: cls, text: `[ ${tag} ] ` }), txt + '\n'); Sound.csfx('tap'); };
   const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
-  line(' OK ', 'ok', `Session verified · ${ME.name} · ${String(ME.role).replace('_', ' ')}${ME.society ? ' · ' + ME.society.name : ''}`); await wait(110);
-  const st = await api('selftest').catch(() => null);
+  line(' OK ', 'ok', `Session verified · ${ME.name} · ${String(ME.role).replace('_', ' ')}${ME.society ? ' · ' + ME.society.name : ''}`); await wait(60);
+  const st = await Promise.race([api('selftest').catch(() => null), new Promise(r => setTimeout(() => r(null), 700))]);   // never hold the console for a slow check
   const C = Object.fromEntries(((st && st.checks) || []).map(c => [c.check, c]));
-  const show = (name, label) => { const c = C[name]; line(c && c.ok ? ' OK ' : 'FAIL', c && c.ok ? 'ok' : 'na', `${label}: ${c ? (typeof c.detail === 'object' ? JSON.stringify(c.detail).slice(0, 90) : c.detail) : 'n/a'}`); };
-  show('rules engine', 'Compost rules engine'); await wait(90); show('audit chain', 'Audit chain'); await wait(90); show('device ingest (HTTP + HMAC)', 'Device ingest'); await wait(80);
-  show('MQTT bridge', 'MQTT bridge'); await wait(80); show('payments', 'Payments'); await wait(80); show('AI phrasing', 'VERMI phrasing'); await wait(200);
+  const show = (name, label) => { const c = C[name]; line(!c ? ' .. ' : c.ok ? ' OK ' : 'FAIL', !c || c.ok ? 'ok' : 'na', `${label}: ${c ? (typeof c.detail === 'object' ? JSON.stringify(c.detail).slice(0, 90) : c.detail) : 'armed · full self-test runs in the Test lab'}`); };
+  show('rules engine', 'Compost rules engine'); await wait(40); show('audit chain', 'Audit chain'); await wait(40); show('device ingest (HTTP + HMAC)', 'Device ingest'); await wait(40);
+  show('MQTT bridge', 'MQTT bridge'); await wait(40); show('payments', 'Payments'); await wait(40); show('AI phrasing', 'VERMI phrasing'); await wait(90);
   Sound.csfx('boot'); $('#bootlog').classList.add('off'); setTimeout(() => $('#bootlog').remove(), 700);
 })();
 (function heat() {     // command-centre motion: slow rising heat threads (no sparks); a pulse on every live reading
@@ -144,14 +146,16 @@ function setTitle() { const v = VIEWS.find(v => v.id === S.view); $('#title').te
 function go(id) {
   if (!VIEWS.some(v => v.id === id)) id = 'overview';
   if (S.core) { S.core.stop(); S.core = null; } if (S.fmap) { try { S.fmap.remove(); } catch (e) {} S.fmap = null; }
-  closeBatch(); S.view = id; S.sig = {}; history.replaceState(null, '', '#' + id); renderNav(); setTitle(); Sound.csfx('nav'); refresh(true); $('#view').scrollTop = 0;
+  if (S.replay) { S.replay.stop(); S.replay = null; }
+  closeBatch(); S.view = id; S.sig = {}; S.enter = true; history.replaceState(null, '', '#' + id); renderNav(); setTitle(); Sound.csfx('nav'); refresh(true); $('#view').scrollTop = 0;
 }
 let busy = false;
 async function refresh(force = false) {
   if (busy) return; busy = true;
   try {
     const node = await (R[S.view] || R.overview)(force);
-    if (node) { const keep = $('#view').scrollTop; $('#view').replaceChildren(node); $('#view').scrollTop = keep; magnetic($('#view')); }
+    if (node) { const keep = $('#view').scrollTop; $('#view').replaceChildren(node); $('#view').scrollTop = keep; magnetic($('#view')); if (S.enter) enterView(node); }
+    S.enter = false;
   } catch (e) { console.warn(e); $('#view').replaceChildren(el('div', { class: 'card' }, 'Could not load: ' + e.message)); }
   busy = false;
 }
@@ -441,6 +445,8 @@ R.alerts = async () => {
       el('div', { class: 'acts' }, x.state === 'OPEN' ? btn('Ack', () => act(`alerts/${x.id}/ack`, {}, 'Acknowledged')) : null, x.state !== 'RESOLVED' ? btn('Resolve', () => act(`alerts/${x.id}/resolve`, {}, 'Resolved')) : null))))));
 };
 
+R.replay = async force => { if (!force && $('#view .replay')) return null; const n = replayView(); S.replay = n; return n; };
+{ const _imp = R.impact; R.impact = async f => { const n = await _imp(f); if (n && !n.querySelector('.whatif')) n.appendChild(whatIf()); return n; }; }
 R.lab = async () => {
   const r = await api('testlab');
   const pc = (a, b) => `${a}/${b}`;
@@ -568,11 +574,14 @@ const notify = (title, body) => { if ('Notification' in window && Notification.p
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     const d = m.data || {};
     S.pulse && S.pulse();
+    { const T = { alert: () => `${d.unit_id || d.unit || ''} ${d.kind || ''}: ${d.msg || ''}`, action: () => `${d.unit || ''} ${d.kind || ''} ${d.status || ''}`, payment: () => `payment verified · ${d.order || ''} · ${inr(d.amount || 0, 2)}`,
+        intake: () => `intake · ${d.unit || ''} +${d.kg ?? ''} kg`, approval: () => `approval · ${d.batch || ''} ${d.state || ''}`, batch: () => `batch ${d.code || ''} → ${d.stage || ''}`, recheck: () => d.text || 're-check' }[m.kind];
+      if (T) tick.push(T(), m.kind === 'alert' ? (d.severity === 'CRITICAL' ? 'bad' : 'warn') : m.kind === 'payment' ? 'ok' : ''); }
     if (m.kind === 'reading') { if (d.chamber === 'DRUM') S.live[d.unit] = d; if (S.view === 'overview' && d.unit === S.unit) updateTwin({ units: S.units }); return; }
     const now_ = Date.now(), quiet = now_ - (S.lastToast || 0) < 6000;
     if (m.kind === 'alert') { if (d.severity !== 'INFO') { Sound.csfx('alert'); if (!quiet) { S.lastToast = now_; toast(d.msg, { title: `${d.severity} · ${d.kind}`, kind: d.severity === 'CRITICAL' ? 'bad' : 'warn', ms: 6000 }); } notify('CompostIQ ' + d.kind, d.msg); } }
     else if (m.kind === 'recheck') { toast(d.text, { title: `Re-check after ${d.kind}` }); Sound.csfx('ok'); }
-    else if (m.kind === 'payment') { Sound.csfx('pay'); toast(`${d.order}: ${inr(d.amount, 2)} verified by the gateway · ${d.receipt}`, { title: 'Payment verified' }); notify('Payment verified', d.order); }
+    else if (m.kind === 'payment') { Sound.csfx('pay'); confetti(innerWidth / 2, 120, 70); toast(`${d.order}: ${inr(d.amount, 2)} verified by the gateway · ${d.receipt}`, { title: 'Payment verified' }); notify('Payment verified', d.order); }
     else if (m.kind === 'action' && d.status === 'DONE' && S.core && d.unit === S.unit) { if (d.kind === 'STIR') S.core.stir(); if (d.kind === 'SPRAY') S.core.spray(); }
     else if (m.kind === 'intake' && S.core) S.core.peel(8);
     if (curB && (m.kind === 'batch' || m.kind === 'approval')) reloadBatch();
@@ -582,7 +591,7 @@ const notify = (title, body) => { if ('Notification' in window && Notification.p
 setInterval(() => { if (!document.hidden && ['sensors', 'overview'].includes(S.view)) soon(10); }, 20000);
 
 // ---------------- palette + keys ----------------
-const CMDS = [...VIEWS.map(v => ({ label: 'Go to ' + tt(v.key), run: () => go(v.id) })), { label: 'Replay the first-run tour', run: () => tour(true) }, { label: 'Open operator app', run: () => location.href = '/operator.html' },
+const CMDS = [...VIEWS.map(v => ({ label: 'Go to ' + tt(v.key), run: () => go(v.id) })), { label: 'Replay the first-run tour', run: () => tour(true) }, { label: '▶ Play the autopilot demo', run: () => pilot.start() }, { label: 'Open incident replay', run: () => go('replay') }, { label: 'Open operator app', run: () => location.href = '/operator.html' },
   { label: 'Verify audit chain', run: () => api('audit').then(a => toast(a.verify.ok ? `Chain intact · ${a.verify.blocks} blocks` : 'BROKEN at ' + a.verify.broken_at)).catch(e => toast(e.message)) }];
 let palItems = [], palIx = 0;
 async function palSearch(qv) {
@@ -640,6 +649,14 @@ function tour(force = false) {
 }
 const seenLocal = (() => { try { return localStorage.getItem('compostiq_tour_' + ME.id); } catch (e) { return null; } })();
 if (new URLSearchParams(location.search).get('tour') === '1' && !ME.tour_seen && !seenLocal) setTimeout(() => tour(), 1600);
+
+$('#view').addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest('.card.panel'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }, { passive: true });
+// live ticker + autopilot demo
+const tick = ticker($('#tickerHost'));
+api('alerts').then(a => (a.alerts || []).slice(0, 6).reverse().forEach(x => tick.push(`${x.unit_id} ${x.kind}: ${x.msg}`, x.severity === 'CRITICAL' ? 'bad' : 'warn'))).catch(() => {});
+const pilot = autopilot({ go, openBatch, closeBatch, firstBatch: async () => { const b = await api('batches').catch(() => ({ batches: [] })); const x = (b.batches || []).find(z => z.stage === 'CURING') || (b.batches || [])[0]; return x && x.id; } });
+$('#demoBtn').addEventListener('click', () => pilot.start());
+if (new URLSearchParams(location.search).get('demo') === '1') setTimeout(() => pilot.start(), 1800);
 
 renderNav(); go((location.hash || '#overview').slice(1));
 addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && id !== S.view) go(id); });

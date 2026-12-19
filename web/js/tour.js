@@ -5,7 +5,7 @@
 import { t, onLang, langSelect } from './i18n.js';
 import { Sound, scheduleAdScore, BEAT } from './audio.js';
 import { el, RM } from './core.js';
-import { geoStage } from './geotour.js';
+import { loadInto, creditFor, warmPhotos } from './photos.js';
 
 const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 const BPS = 8, ARRIVE = 3, STAT_BEATS = 3;   // 8 beats per shot: 3 to fly there, 5 to hold on the photo (~2.7 s on screen, readable)
@@ -28,13 +28,11 @@ function flatStage(root, shots) {
   const box = el('div', { class: 'film' }); root.prepend(box);
   const items = shots.map((p, i) => {
     const img = el('img', { alt: p.caption, decoding: 'async', draggable: 'false', fetchpriority: i < 2 ? 'high' : 'low' });
-    img.onerror = () => { img.onerror = null; img.src = plate(p, i); };
-    img.onload = () => (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => img.classList.add('ready'));
-    if (i < 2) img.src = '/photos/' + p.slug + '.jpg';
     box.appendChild(img);
-    return { p, img, on: false, dir: i % 2 ? 1 : -1 };
+    return { p, img, i, on: false, dir: i % 2 ? 1 : -1, loading: null };
   });
-  const load = k => { const it = items[k]; if (it && !it.img.src) it.img.src = '/photos/' + it.p.slug + '.jpg'; };
+  const load = k => { const it = items[k]; if (it && !it.loading) it.loading = loadInto(it.img, it.p, () => plate(it.p, it.i)); return it && it.loading; };
+  load(0); load(1);
   // location inset: a real satellite mini-map (Esri World Imagery, 3x3 tiles) centred on where the photo was taken
   const SAT = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
   const loc = el('div', { class: 't-loc', translate: 'no' }), locTxt = el('span'), mini = el('div', { class: 'lp-map' }), tiles = el('div', { class: 'lp-tiles' });
@@ -65,7 +63,7 @@ function flatStage(root, shots) {
     if (local >= glide * .6) setLoc(i);
     if (local > .5) preLoc(i + 1);
   }
-  return { kind: 'flat', sample, layout() {}, overview: u => { sample(shots.length - 1, 1, .4); items[shots.length - 1].img.style.opacity = (1 - .55 * Math.min(1, u)).toFixed(3); loc.classList.remove('on'); locFor = -1; } };
+  return { kind: 'flat', first: load(0), sample, layout() {}, overview: u => { sample(shots.length - 1, 1, .4); items[shots.length - 1].img.style.opacity = (1 - .55 * Math.min(1, u)).toFixed(3); loc.classList.remove('on'); locFor = -1; } };
 }
 
 function cssStage(root, shots) {
@@ -173,8 +171,10 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
   root.classList.add('staging');
   const ready = (async () => {
     await null;   // let the film state below initialise first
-    try { stage = RM ? null : await geoStage(root, shots, 4000); } catch (e) { stage = null; }
-    if (!stage) stage = flatStage(root, shots);
+    // full-screen real photos (sharp, readable) with a satellite inset pinning where each was taken; the God's-eye map lives in Act 06
+    warmPhotos(shots, 4);
+    stage = flatStage(root, shots);
+    await Promise.race([stage.first, new Promise(r => setTimeout(r, 2500))]);   // start the film on a decoded photo, never on black
     root.classList.remove('staging'); root.classList.add('stage-' + stage.kind);
     t0 = performance.now();
     if (navigator.userActivation && navigator.userActivation.hasBeenActive && Sound.on) startSound();
@@ -218,7 +218,8 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
   if (mode === 'film') root.classList.add('filming'); else { root.classList.add('looping'); ui.classList.add('off'); chip.classList.add('off'); setTimeout(() => onFilmEnd && onFilmEnd(), 50); }
 
   let lastCredit = '';
-  const setCredit = c => { if (c !== lastCredit) { lastCredit = c; credit.textContent = `Photo · ${c} · Wikimedia Commons (free licence)${stage && stage.kind === 'geo' ? ' · Imagery © Esri, Maxar · Buildings © OpenStreetMap' : ''}`; } };
+  const setCredit = (c, slug) => { const cr = creditFor(slug), key = c + (cr ? cr.title : ''); if (key !== lastCredit) { lastCredit = key;
+    credit.replaceChildren(el('b', { text: c }), el('small', {}, cr ? el('a', { href: cr.page, target: '_blank', rel: 'noopener', text: `Photo: ${cr.artist} · ${cr.license} · Wikimedia Commons` }) : 'Photo: Wikimedia Commons (free licence)', ' · satellite inset © Esri')); } };
   // only animate while the hero is on screen
   let visible = true;
   new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { threshold: 0 }).observe(root);
@@ -234,7 +235,7 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
         if (b < shots.length * BPS) {
           stage.sample(i, local, GLIDE);
           if (local >= GLIDE) showWord(i);
-          if (local > .3) setCredit(shots[i].caption);
+          if (local > .3) setCredit(shots[i].caption, shots[i].slug);
         } else {
           stage.overview(Math.min(1, (b - shots.length * BPS) / STAT_BEATS));
           const k = Math.floor(b - shots.length * BPS);
@@ -246,8 +247,8 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
       } else if (!RM) {
         const per = stage.kind === 'geo' ? 9 : 6.5, n = shots.length, cyc = s / per, i = Math.floor(cyc) % n, local = cyc - Math.floor(cyc);
         stage.sample(i, local, stage.kind === 'geo' ? .3 : .2, true);
-        setCredit(shots[i].caption);
-      } else { stage.sample(0, 1, .45); setCredit(shots[0].caption); }
+        setCredit(shots[i].caption, shots[i].slug);
+      } else { stage.sample(0, 1, .45); setCredit(shots[0].caption, shots[0].slug); }
     } catch (e) { console.warn('[tour]', e); }
   }
   raf = requestAnimationFrame(frame);
