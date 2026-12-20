@@ -435,7 +435,8 @@ function approvalCard(a) {
   return el('div', { class: 'card' }, el('div', { class: 'row' }, el('b', { text: `${a.code} · grade ${a.grade}` }), pill('PENDING', 'b-MEDIUM')),
     el('div', { class: 'mut sm', text: `Inspected by ${a.inspector} · requested by ${a.requested_by} · ${fmtT(a.requested_at)}` }),
     self ? el('div', { class: 'notice', text: 'You inspected or requested this batch, so a different person must approve it (maker-checker). The server refuses you too.' }) : null,
-    el('div', { class: 'ctlrow', style: { marginTop: '10px' } }, btn('Send me a code', async () => { const r = await act(`approvals/${a.id}/code`, {}); if (r) box.replaceChildren(r.demo_code ? el('div', { class: 'democode', text: `DEMO CODE (email not configured): ${r.demo_code}` }) : el('div', { class: 'mut sm', text: 'Code sent to your email.' })); }),
+    el('div', { class: 'ctlrow', style: { marginTop: '10px' } }, btn('Send me a code', async () => { let r = null; try { r = await api(`approvals/${a.id}/code`, { body: {} }); } catch (e) { toast(e.message, { title: 'Not allowed' }); Sound.csfx('err'); return; }   // no view refresh here: it would wipe the code box
+      toast(r.demo_code ? `Demo code: ${r.demo_code} (email not configured)` : 'Code sent to your email', { title: 'One-time code' }); if (r) box.replaceChildren(r.demo_code ? el('div', { class: 'democode', text: `DEMO CODE (email not configured): ${r.demo_code}` }) : el('div', { class: 'mut sm', text: 'Code sent to your email.' })); }),
       field('Code', code), field('Note', note), btn('✓ Approve', () => act(`approvals/${a.id}/decide`, { decision: 'APPROVED', code: code.value, note: note.value }, r => `Approved · fingerprint ${String(r.fingerprint).slice(0, 12)}…`), 'btn pri'),
       btn('✗ Reject', () => act(`approvals/${a.id}/decide`, { decision: 'REJECTED', note: note.value }, 'Rejected - batch stays curing'), 'btn danger')), box);
 }
