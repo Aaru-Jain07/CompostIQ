@@ -29,6 +29,7 @@ export function gevStyle({ buildings = true, roads = true } = {}) {
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#020604' } },
+      { id: 'satlo', type: 'raster', source: 'satlo', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': dim ? .78 : .92, 'raster-saturation': dim ? -.2 : -.1 } },
       { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': -.55, 'raster-brightness-max': .62, 'raster-contrast': .18, 'raster-hue-rotate': 18, 'raster-fade-duration': 250 } },
       ...(roads ? [{ id: 'roads', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 9,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'rail']]],
@@ -73,33 +74,39 @@ export function cityStyle() {
 
 // SATELLITE + REAL 3D BUILDINGS (keyless): Esri World Imagery (sharp to street level) under OpenStreetMap building
 // footprints extruded to their real heights (OpenFreeMap), plus area and road names for orientation.
-export function satelliteCityStyle({ dim = false, labels = true } = {}) {
+export function satelliteCityStyle({ dim = false, labels = true, roads = true } = {}) {
   const name = ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']];
   return {
     version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18,
         attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+      // a coarse copy of the same imagery, capped at zoom 11: a handful of tiles cover all of Mumbai and stay loaded,
+      // so while the sharp tiles stream in during a fly-over you see slightly soft imagery, never a black hole
+      satlo: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 11 },
       omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '© <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#0b1410' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': '#1c2a22' } },
       { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': dim ? .78 : .92, 'raster-saturation': dim ? -.2 : -.1, 'raster-contrast': dim ? .1 : 0 } },
       { id: 'bld', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14,
         paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, '#cfc8bb', 60, '#e9e4da', 150, '#f6f3ee'],
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, ['coalesce', ['get', 'render_height'], 8]],
           'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .88 } },
-      ...(labels ? [{ id: 'roadnames', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14,
+      ...(labels && roads ? [{ id: 'roadnames', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]],
         layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': 11 },
-        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.8)', 'text-halo-width': 1.4 } },
-      { id: 'places', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 10, filter: ['in', ['get', 'class'], ['literal', ['suburb', 'neighbourhood', 'quarter', 'town']]],
+        paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.8)', 'text-halo-width': 1.4 } }] : []),
+      ...(labels ? [{ id: 'places', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 10, filter: ['in', ['get', 'class'], ['literal', ['suburb', 'neighbourhood', 'quarter', 'town']]],
         layout: { 'text-field': name, 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-transform': 'uppercase', 'text-letter-spacing': .1, 'text-max-width': 8, 'text-padding': 8 },
         paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.85)', 'text-halo-width': 1.8 } }] : []),
     ],
   };
 }
 
+// warm the browser cache with the coarse Mumbai imagery (zoom 9-11, ~16 tiles) before the camera moves
+export function warmMumbai() { const t = (lon, lat, z) => { const n = 2 ** z, r = lat * Math.PI / 180; return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)]; };
+  for (const z of [9, 10, 11]) { const [x0, y0] = t(72.76, 19.3, z), [x1, y1] = t(73.02, 18.88, z); for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) new Image().src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`; } }
 export async function makeMap(container, opts = {}) {
   if (!webglOK()) return null;
   const ml = await loadMapLibre(); if (!ml) return null;

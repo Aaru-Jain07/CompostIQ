@@ -231,3 +231,53 @@ main>.sec:not(.story){background:linear-gradient(90deg,rgba(4,6,4,.72) 0%,rgba(4
 .journey{background:var(--bg)}
 .tour{z-index:3}
 @media (max-width:900px){main>.sec:not(.story){background:rgba(4,6,4,.55)}}
+
+/* ===== live map layer (shared: ad, landing story map, fleet) ===== */
+.lv-u{position:relative;width:16px;height:16px;--c:#7CFF6B;cursor:pointer}
+.lv-u .lv-core{position:absolute;inset:3px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c),0 0 0 2px rgba(0,0,0,.55)}
+.lv-u .lv-ring{position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--c);opacity:0;animation:lvring 2.4s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes lvring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.lv-u.off .lv-core{background:#5b6b62;box-shadow:none}.lv-u.off .lv-ring{animation:none}
+.lv-u.hit .lv-core{animation:lvhit .9s cubic-bezier(.22,1,.36,1)}
+@keyframes lvhit{30%{transform:scale(2.2)}100%{transform:scale(1)}}
+.lv-lab{position:absolute;left:20px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 8px;border-radius:8px;background:rgba(3,8,4,.82);border:1px solid color-mix(in srgb,var(--c) 50%,transparent);font:600 11px var(--f-m);color:#EAFBEF;pointer-events:none}
+.lv-lab b{color:var(--c)}.lv-lab small{color:#8fb59b;font-weight:500}
+.lv-u.nolabel .lv-lab{display:none}.lv-u.nolabel:hover .lv-lab{display:block}
+.lv-u.mini{width:12px;height:12px}.lv-u.mini .lv-lab{font-size:10px;padding:2px 6px}
+.lv-float{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);white-space:nowrap;font:700 11px var(--f-m);color:#D4FF5A;text-shadow:0 1px 4px #000;animation:lvfloat 2.6s ease-out forwards;pointer-events:none}
+@keyframes lvfloat{0%{opacity:0;transform:translate(-50%,6px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+.lv-van{display:flex;align-items:center;gap:4px;pointer-events:auto}
+.lv-van i{font-style:normal;font-size:16px;filter:drop-shadow(0 0 6px rgba(212,255,90,.8))}
+.lv-van span{font:600 9.5px var(--f-m);color:#D4FF5A;background:rgba(3,8,4,.75);padding:2px 5px;border-radius:6px;white-space:nowrap}
+.lv-van.mini i{font-size:13px}
+.lv-hud{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border-radius:12px;background:rgba(3,8,4,.86);border:1px solid rgba(124,255,107,.25);font:500 11px var(--f-m);color:#cfe3d4;max-width:430px;pointer-events:auto}
+.lv-hud .lv-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lv-hud .lv-row.sm{font-size:10.5px;color:#a9c4b1}
+.lv-hud .lv-k{font-weight:700;letter-spacing:.14em;color:#7CFF6B}.lv-hud .lv-row b{font:700 14px var(--f-m);color:#EAFBEF}.lv-hud small{color:#7f9f8a}
+.lv-dot{width:8px;height:8px;border-radius:50%;background:#FF5A4F;box-shadow:0 0 10px #FF5A4F;animation:tkp 1.4s ease-in-out infinite}
+.lv-tg{padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#8fb59b;font:600 10px var(--f-m)}
+.lv-tg.on{border-color:#7CFF6B;color:#7CFF6B;background:rgba(124,255,107,.08)}
+.lv-leg{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:9.5px;color:#8fb59b}.lv-leg i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:4px}.lv-leg em{font-style:normal;color:#6f8f7a}
+.lv-hud.mini{padding:7px 10px;max-width:340px;background:rgba(3,8,4,.7)}.lv-hud.mini .lv-row b{font-size:12px}
+.lv-adhud{position:absolute;left:18px;top:76px;z-index:4}
+.lv-storyhud{position:absolute;right:18px;top:18px;z-index:5}
+.lv-fleethud{position:absolute;left:12px;top:12px;z-index:3}
+#fleetMap{position:relative}
+@media (max-width:700px){.lv-adhud{top:auto;bottom:150px;left:10px}.lv-storyhud{left:10px;right:10px;bottom:10px}.lv-hud{max-width:none}.lv-u .lv-lab small{display:none}}
+.lv-van span{display:none}.lv-van:hover span{display:block}
+.maplibregl-marker.lv-u,.maplibregl-marker.lv-van{z-index:2}.maplibregl-marker.gcard{z-index:6}
+.lv-u:hover{z-index:7}
+/* conveyor belt between the journey and Act 01: always running, scroll speeds it up */
+.scrollband{display:none}
+.belt{position:relative;display:flex;align-items:center;gap:0;padding:28px 0 34px;overflow:hidden;background:linear-gradient(180deg,#040a05,#061008 60%,#040a05);border-block:1px solid rgba(124,255,107,.12)}
+.belt-strip{position:relative;flex:1;height:118px;overflow:hidden}
+.belt-strip::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:22px;border-radius:12px;background:repeating-linear-gradient(90deg,#16261b 0 18px,#0c160f 18px 22px);background-position:var(--bp,0) 0;box-shadow:inset 0 2px 0 rgba(255,255,255,.06),inset 0 -3px 6px rgba(0,0,0,.6),0 8px 20px rgba(0,0,0,.5)}
+.belt .track{position:absolute;left:0;bottom:24px;display:flex;align-items:flex-end;gap:34px;white-space:nowrap;will-change:transform}
+.crate{display:flex;align-items:center;gap:10px;padding:12px 18px 10px;border-radius:12px 12px 4px 4px;background:linear-gradient(180deg,#132619,#0a170e);border:1px solid rgba(124,255,107,.22);box-shadow:0 10px 18px -8px rgba(0,0,0,.8);font:800 clamp(26px,3.6vw,46px)/1 var(--f-d);letter-spacing:-.03em;color:#EAFBEF;transform-origin:50% 100%}
+.crate i{font-style:normal;font-size:.8em}.crate.f{color:#7CFF6B}.crate.h{color:#FFB547}.crate.w{color:#4FC3F7}
+.crate small{font:600 10px var(--f-m);letter-spacing:.14em;color:#8fb59b;align-self:flex-end;margin-bottom:4px}
+.roller{flex:none;width:56px;height:56px;margin:0 -10px;align-self:flex-end;margin-bottom:-6px;border-radius:50%;z-index:2;background:radial-gradient(circle,#2a3d30 0 22%,#0e1a12 23% 60%,#1f3326 61%);border:2px solid rgba(124,255,107,.3);position:relative}
+.roller::before,.roller::after{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:3px;margin-left:-1.5px;background:rgba(124,255,107,.45);border-radius:2px}.roller::after{transform:rotate(90deg)}
+.roller{transform:rotate(var(--rot,0deg))}
+@media (max-width:700px){.belt-strip{height:90px}.roller{width:40px;height:40px}}
+.pqr a{display:block;cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1)}.pqr a:hover{transform:scale(1.04)}.qr-hint{display:block;margin-top:6px;font:500 10.5px var(--f-m);color:#8fb59b;text-align:center}
+.belt-strip{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}

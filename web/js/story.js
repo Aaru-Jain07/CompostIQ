@@ -3,7 +3,8 @@
 // so the scene holds while its text is read. Data = the live demo world (societies, buyers, orders), refreshed every 20 s.
 // Performance: capped pixel ratio, no terrain, layers hidden when unused, quantised paint updates, render loop stops when scrolling settles.
 import { el, $, $$, api, RM } from './core.js';
-import { makeMap, lerpCam, satelliteCityStyle } from './geo3d.js';
+import { makeMap, lerpCam, satelliteCityStyle, warmMumbai } from './geo3d.js';
+import { attachLive } from './livemap.js';
 
 const DUMPS = [{ name: 'Kanjurmarg landfill', lon: 72.9465, lat: 19.1315, tpd: 5900 }, { name: 'Deonar dumping ground', lon: 72.929, lat: 19.0665, tpd: 600 }];
 const CH = [
@@ -30,6 +31,8 @@ export async function initStory() {
   const map = RM ? null : await makeMap(stage, { ...CH[0].cam, style: satelliteCityStyle(), terrain: false, loadTimeout: 8000, maxDpr: 1 });
   if (!map) return fallback(stage, steps, data);
   sec.classList.add('gl');
+  // live layer: real unit readings, deposits as ripples, rain radar, weather, simulated e-carts on real roads
+  { const h = el('div', { class: 'lv-storyhud' }); stage.parentElement.appendChild(h); attachLive(map, { hud: h, labels: true }); }
   const pilot = () => (data && data.societies || []).find(s => s.pilot) || { lon: 72.905, lat: 19.1197, name: 'Pilot society' };
   const build = () => {
     const P = pilot(), socs = (data && data.societies) || [], buyers = (data && data.buyers) || [], orders = (data && data.orders) || [];

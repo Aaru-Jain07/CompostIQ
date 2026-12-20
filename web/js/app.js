@@ -4,7 +4,8 @@ import { t, apply, langSelect, onLang, lang } from './i18n.js';
 import { Sound } from './audio.js';
 import { el, $, $$, api, toast, cursor, magnetic, scramble, createVermi, RM, inr, fmtT, idem, voiceInput } from './core.js';
 import { createCore, tempColor } from './core3d.js';
-import { makeMap, satelliteCityStyle, loadMapLibre } from './geo3d.js';
+import { makeMap, satelliteCityStyle, loadMapLibre, warmMumbai } from './geo3d.js';
+import { attachLive } from './livemap.js';
 import { enterView, confetti, ticker, autopilot, replayView, whatIf } from './cc-extras.js';
 
 apply(); cursor();
@@ -152,6 +153,7 @@ function go(id) {
   if (!VIEWS.some(v => v.id === id)) id = 'overview';
   if (S.core) { S.core.stop(); S.core = null; } if (S.fmap) { try { S.fmap.remove(); } catch (e) {} S.fmap = null; }
   if (S.replay) { S.replay.stop(); S.replay = null; }
+  if (S.flive) { S.flive.stop(); S.flive = null; }
   closeBatch(); S.view = id; S.sig = {}; S.enter = true; history.replaceState(null, '', '#' + id); renderNav(); setTitle(); Sound.csfx('nav'); refresh(true); $('#view').scrollTop = 0;
 }
 let busy = false;
@@ -496,7 +498,9 @@ R.impact = async () => {
     panel('How we count', 'honesty rules', el('p', { class: 'mut sm', text: im.label }), el('p', { class: 'mut sm', text: `The CO₂e factor (${f.co2e_per_kg_diverted} kg per kg diverted) is an order-of-magnitude figure from IPCC first-order-decay defaults for food waste in unmanaged landfill. It depends on the site, so change it in Settings before quoting it. Measured weights come only from the load cell and harvest scale.` })));
 };
 
-R.fleet = async () => {
+R.fleet = async force => {
+  if (!force && $('#fleetMap')) return null;            // the live layer keeps the map fresh; never rebuild it on a poll
+  if (S.flive) { S.flive.stop(); S.flive = null; }
   const fl = await api('fleet');
   const box = el('div', { id: 'fleetMap' });
   const node = el('div', { class: 'grid stagger' }, panel('Every unit and buyer', 'satellite + OSM buildings', box),
@@ -506,8 +510,9 @@ R.fleet = async () => {
     const map = await makeMap(box, { center: [72.89, 19.1], zoom: 10.8, pitch: 45, bearing: -10, style: satelliteCityStyle({ dim: true }), terrain: false, maxDpr: 1, loadTimeout: 7000 }).catch(() => null);
     if (!map) { box.replaceChildren(el('div', { class: 'mut sm', style: { padding: '20px' }, text: 'Map tiles unavailable offline - the table below lists every unit.' })); return; }
     S.fmap = map; const ML = window.maplibregl;
-    fl.societies.forEach(s => { const off = s.units.some(u => u.connectivity !== 'ONLINE'); new ML.Marker({ element: el('div', { class: 'fmk' + (off ? ' off' : '') }) }).setLngLat([s.lon, s.lat])
-      .setPopup(new ML.Popup({ className: 'compostiq-pop', offset: 12 }).setHTML(`<b>${s.name}</b><br>${s.area} · ${s.flats} flats<br>${s.units.map(u => u.id + ' ' + u.connectivity + ' ' + (u.drum ? u.drum.temp_c + '°C' : '')).join('<br>')}<br>${Math.round(s.processed_kg)} kg processed`)).addTo(map); });
+    // real-time layer: units update every 6 s, deposits ripple, rain radar + weather + AQI, e-carts on real roads (positions simulated)
+    const hud = el('div', { class: 'lv-fleethud' }); box.appendChild(hud);
+    S.flive = attachLive(map, { hud, labels: true, onUnit: u => { S.unit = u.id; go('sensors'); } });
     fl.buyers.forEach(b => new ML.Marker({ element: el('div', { class: 'fmk buyer' }) }).setLngLat([b.lon, b.lat]).setPopup(new ML.Popup({ className: 'compostiq-pop', offset: 10 }).setHTML(`<b>${b.name}</b><br>${b.kind} · ${b.area}<br>${b.demand_kg_month} kg/month`)).addTo(map));
   });
   return node;

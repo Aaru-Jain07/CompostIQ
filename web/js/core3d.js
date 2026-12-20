@@ -177,17 +177,18 @@ export function createCore(canvas, { labels = {}, onPeel, controlled = false } =
       const lx = Math.max(22, Math.min(bw - lw - 6, (s[0] * .5 + .5) * bw)), ly = Math.max(lh / 2 + 4, Math.min(bh - lh / 2 - 4, (-s[1] * .5 + .5) * bh));
       node.style.transform = `translate3d(${lx.toFixed(1)}px,${(ly - lh / 2).toFixed(1)}px,0)`;
     }
-    raf = state.running && state.visible ? requestAnimationFrame(frame) : 0;
+    raf = state.running && state.visible && !state.paused ? requestAnimationFrame(frame) : 0;
   }
-  const io = new IntersectionObserver(es => { state.visible = es[0].isIntersecting; if (state.visible && !raf && state.running) { last = performance.now(); raf = requestAnimationFrame(frame); } }, { threshold: 0.01 });
+  const io = new IntersectionObserver(es => { state.visible = es[0].isIntersecting; if (state.visible && !raf && state.running && !state.paused) { last = performance.now(); raf = requestAnimationFrame(frame); } }, { threshold: 0.01 });
   io.observe(box);
-  document.addEventListener('visibilitychange', () => { state.running = !document.hidden; if (state.running && !raf && state.visible) { last = performance.now(); raf = requestAnimationFrame(frame); } });
+  document.addEventListener('visibilitychange', () => { state.running = !document.hidden; if (state.running && !raf && state.visible && !state.paused) { last = performance.now(); raf = requestAnimationFrame(frame); } });
   raf = requestAnimationFrame(frame);
   return {
     kind: draw ? 'webgl' : '2d',
     set(d) { if (d.temp != null) state.temp = d.temp; if (d.moist != null) state.moist = d.moist; if (d.weight != null) state.weight = d.weight; },
     stir(ms = 2500) { state.stirring = true; setTimeout(() => { state.stirring = false; }, ms); },
     spray(ms = 2200) { state.spraying = true; setTimeout(() => { state.spraying = false; }, ms); },
+    pause(p) { state.paused = !!p; if (!p && !raf && state.running && state.visible) { last = performance.now(); raf = requestAnimationFrame(frame); } },
     view(v) { if (v.yaw != null) state.ty = v.yaw; if (v.pitch != null) state.tp = v.pitch; if (v.dist != null) state.td = v.dist; if (v.fill != null) state.fill = Math.max(.05, Math.min(1, v.fill)); if (v.speed != null) state.hover = v.speed; },
     peel, state, stop() { state.running = false; cancelAnimationFrame(raf); io.disconnect(); },
   };

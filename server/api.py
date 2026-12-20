@@ -890,6 +890,23 @@ class Handler(BaseHTTPRequestHandler):
                                    "events": safe_events[:250], "inspections": [{k: i[k] for k in ("at", "result", "grade", "checks", "lab_report")} for i in d["inspections"]],
                                    "approval": d["approval_check"], "stirs": d["stirs"], "intake_kg_by_wing": _by_wing(d["intakes"]),
                                    "audit": verify_audit(q("SELECT * FROM audit ORDER BY id"))})
+        if sub == "network":               # the live map: every unit's latest reading, the last minutes of activity, delivery runs
+            units = q("SELECT u.*, s.name society, s.area, s.lat, s.lon, s.pilot FROM units u JOIN societies s ON s.id=u.society_id ORDER BY s.pilot DESC, u.id")
+            since, day0 = iso(now() - timedelta(minutes=20)), iso(ops.today_start())
+            out = []
+            for un in units:
+                lr = ops.last_reading(un["id"], "DRUM") or {}
+                out.append({"id": un["id"], "society": un["society"], "area": un["area"], "lat": un["lat"], "lon": un["lon"], "pilot": un["pilot"], **ops.unit_status(un),
+                            "temp": lr.get("temp_c"), "moist": lr.get("moisture_pct"), "kg": lr.get("weight_kg"), "at": lr.get("at"),
+                            "phase": engine.temp_phase(lr.get("temp_c")), "lid_open": un["lid_open"],
+                            "kg_today": round(scalar("SELECT COALESCE(SUM(accepted_kg),0) FROM intakes WHERE unit_id=? AND at>=?", (un["id"], day0)) or 0, 1)})
+            ev = q("SELECT unit_id unit, at, 'INTAKE' kind, accepted_kg kg, wing FROM intakes WHERE at>=? UNION ALL "
+                   "SELECT unit_id unit, requested_at at, kind, amount kg, status wing FROM actions WHERE requested_at>=? ORDER BY at DESC LIMIT 40", (since, since))
+            runs = q("SELECT o.code, o.kg, o.status, bu.name buyer, bu.lat blat, bu.lon blon, s.name society, s.lat slat, s.lon slon FROM orders o "
+                     "JOIN buyers bu ON bu.id=o.buyer_id JOIN lots l ON l.id=o.lot_id JOIN batches b ON b.id=l.batch_id JOIN societies s ON s.id=b.society_id "
+                     "WHERE o.status IN ('PAID','DISPATCHED','CONFIRMED','DELIVERED') ORDER BY o.id DESC LIMIT 8")
+            return self.send_json({"server_time": iso(now()), "units": out, "events": ev, "runs": runs,
+                                   "buyers": q("SELECT id, name, kind, area, lat, lon FROM buyers")})
         if sub == "story":
             socs = q("SELECT id, name, area, lat, lon, pilot FROM societies")
             for s in socs:

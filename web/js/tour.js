@@ -214,7 +214,9 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
     if (mode !== 'film') return;
     mode = 'loop'; t0 = performance.now(); root.classList.add('looping'); root.classList.remove('filming');
     if (skipped && stopScore) stopScore();
-    if (stage && stage.kind === 'geo') { const old = stage; root.classList.add('swap'); stage = flatStage(root, shots); root.classList.remove('stage-geo'); root.classList.add('stage-flat'); setTimeout(() => { old.destroy(); root.classList.remove('swap'); }, 700); }
+    if (stage && stage.kind === 'geo') { const old = stage; stage = flatStage(root, shots); root.classList.remove('stage-geo'); root.classList.add('stage-flat');
+      // keep the map on screen until the first hero photo has decoded, then fade it: no black frame in between
+      Promise.race([stage.first, new Promise(r => setTimeout(r, 2500))]).then(() => { root.classList.add('swap'); setTimeout(() => { old.destroy(); root.classList.remove('swap'); }, 700); }); }
     word.classList.add('gone'); stat.classList.add('gone'); endc.classList.remove('on'); chip.classList.add('off'); ui.classList.add('off');
     removeEventListener('keydown', onKey);
     onFilmEnd && onFilmEnd();

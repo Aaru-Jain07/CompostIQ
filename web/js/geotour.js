@@ -8,7 +8,8 @@
 //  - only the current + previous photo card exist in the compositor; earlier cards shrink to a 12 px pin
 //  - jumpTo is skipped when the camera didn't move; frame-time watchdog drops quality if a device struggles
 import { el } from './core.js';
-import { makeMap, flight, lerpCam, ease, satelliteCityStyle } from './geo3d.js';
+import { makeMap, flight, lerpCam, ease, satelliteCityStyle, warmMumbai } from './geo3d.js';
+import { attachLive } from './livemap.js';
 import { loadInto } from './photos.js';
 
 const ORBIT = { center: [72.855, 19.03], zoom: 10.7, pitch: 38, bearing: -18 };
@@ -18,19 +19,22 @@ function tileXY(lon, lat, z) { const n = 2 ** z, x = Math.floor((lon + 180) / 36
 const warmed = new Set();
 function prefetch(p) {     // warm the HTTP cache with the satellite tiles around the next landing, so the dive is sharp
   if (!p || p.lat == null || warmed.has(p.slug)) return; warmed.add(p.slug);
-  for (const z of [14, 15]) { const [x, y] = tileXY(p.lon, p.lat, z); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) new Image().src = SAT(z, x + i, y + j); }
+  for (const z of [13, 14, 15]) { const [x, y] = tileXY(p.lon, p.lat, z); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) new Image().src = SAT(z, x + i, y + j); }
 }
 
 export async function geoStage(root, shots, budget = 4000) {
   if (!shots.length || !shots.some(p => p.lat != null)) return null;
   const box = el('div', { class: 'geo', 'aria-hidden': 'true' });
   root.prepend(box);
-  shots.slice(0, 3).forEach(prefetch);
+  warmMumbai(); shots.slice(0, 4).forEach(prefetch);
   const map = await Promise.race([
-    makeMap(box, { ...ORBIT, style: satelliteCityStyle({ dim: false, labels: true }), terrain: false, loadTimeout: budget, maxDpr: 1 }),
+    makeMap(box, { ...ORBIT, style: satelliteCityStyle({ dim: false, labels: true, roads: false }), terrain: false, loadTimeout: budget, maxDpr: 1 }),
     new Promise(r => setTimeout(() => r(null), budget + 600))]);
   if (!map) { box.remove(); return null; }
   const ML = window.maplibregl;
+  // the city is live during the ad too: every unit's real reading, deposits as ripples, rain radar, weather and the IST clock
+  const hudBox = el('div', { class: 'lv-adhud' }); box.appendChild(hudBox);
+  const live = attachLive(map, { hud: hudBox, compact: true, labels: true });
   // the focus point sits at ~68% of the screen height so each photo stands up into the sky above its pin
   const pad = () => { try { map.setPadding({ top: Math.round((box.clientHeight || innerHeight) * .36), bottom: 0, left: 0, right: 0 }); } catch (e) {} };
   pad();
@@ -70,7 +74,7 @@ export async function geoStage(root, shots, budget = 4000) {
     kind: 'geo',
     map,
     first: loadImg(0),
-    destroy() { try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
+    destroy() { live.stop(); try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
     watch,
     layout() { map.resize(); pad(); },
     sample(i, local, glide, loop) {
@@ -80,7 +84,7 @@ export async function geoStage(root, shots, budget = 4000) {
       loadImg(i); loadImg((i + 1) % n);
       const landed = local >= glide * .86;
       cards.forEach((c, k) => setCard(k, k === i ? (landed ? 'on' : 'up') : (loop ? (k === prevI && !landed ? 'seen' : '') : k < i ? 'seen' : '')));
-      if (local > glide) prefetch(shots[(i + 1) % n]);
+      if (local > glide * .5) prefetch(shots[(i + 1) % n]);
     },
     overview(u) {
       jump(lerpCam(hold(shots.length - 1, 1), FINAL, ease(Math.min(1, u))));

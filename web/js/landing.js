@@ -25,7 +25,7 @@ const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-IN', { maximumFracti
 const filmOnce = (() => { const q = new URLSearchParams(location.search); if (q.get('ad') === '1') return true; try { return !sessionStorage.getItem('compostiq_film'); } catch (e) { return true; } })();
 try { sessionStorage.setItem('compostiq_film', '1'); } catch (e) {}
 document.body.classList.toggle('filming', filmOnce);
-const heroOn = () => { $('#heroCopy').classList.add('on'); $('#cue').classList.add('on'); $('#nav').classList.remove('hide'); $('#coreHero').classList.add('on'); document.body.classList.remove('filming'); };
+const heroOn = () => { $('#heroCopy').classList.add('on'); $('#cue').classList.add('on'); $('#nav').classList.remove('hide'); $('#coreHero').classList.add('on'); document.body.classList.remove('filming'); try { core.pause(false); } catch (e) {} };
 const facts = [];
 statsP.then(s => { if (s) facts.push([fmt(s.processed_kg), t('ad_stat1')], [fmt(s.readings), t('ad_stat2')], [fmt(s.audit_blocks), t('ad_stat3')]); });
 createTour($('#home'), PHOTOS, {
@@ -40,6 +40,7 @@ statsP.then(lb);
 
 // the signature element: live drum
 const core = createCore($('#coreCv'), { labels: { temp: $('#labTemp'), moist: $('#labMoist'), weight: $('#labWeight') }, onPeel: () => Sound.sfx('tick') });
+if (filmOnce) core.pause(true);     // the drum waits behind the ad: all GPU time goes to the city tour
 async function liveTick() {
   const d = await api('public/live').catch(() => null);
   if (!d || !d.latest) { $('#coreSrc').textContent = 'pilot unit offline - showing a still drum'; return d; }
@@ -180,8 +181,10 @@ function renderLive(d) {
 // ---------------- 05: passport QR, buyer matches, signed receipt ----------------
 (async () => {
   const story = await api('public/story').catch(() => null); await cfgP;
-  const code = 'MT-0004', url = (cfg.public_url || location.origin) + '/p/' + code;
-  $('#passQr').innerHTML = `<img src="/api/qr?d=${encodeURIComponent(url)}&s=5" alt="QR code for batch ${code}" width="170" height="170">`;
+  // the QR always encodes THIS site's address (on a laptop demo: the LAN address so a phone can open it); tapping it opens the demo
+  const local = /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname);
+  const code = 'MT-0004', url = ((local && cfg.public_url && !/localhost/.test(cfg.public_url)) ? cfg.public_url : location.origin) + '/p/' + code;
+  $('#passQr').innerHTML = `<a href="/p/${code}" title="Open the demo passport (or scan with a phone)"><img src="/api/qr?d=${encodeURIComponent(url)}&s=5" alt="QR code for batch ${code}: tap to open" width="170" height="170"></a><small class="qr-hint">Scan with your phone, or tap to open the demo</small>`;
   $('#passLink').href = '/p/' + code;
   api('public/batch/' + code).then(b => {
     $('#passTxt').replaceChildren(el('div', {}, el('b', { text: `${b.batch.code} · ${b.batch.stage}` }), ` · ${b.society.name}`),

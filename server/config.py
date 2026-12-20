@@ -36,7 +36,7 @@ def env(key, default=""):
 
 PORT = int(env("PORT", "8000"))
 HOST = env("HOST", "127.0.0.1")
-PUBLIC_URL = env("PUBLIC_URL") or env("RENDER_EXTERNAL_URL") or f"http://localhost:{PORT}"
+PUBLIC_URL = env("PUBLIC_URL") or env("RENDER_EXTERNAL_URL") or (("https://" + (env("VERCEL_PROJECT_PRODUCTION_URL") or env("VERCEL_URL"))) if (env("VERCEL_PROJECT_PRODUCTION_URL") or env("VERCEL_URL")) else f"http://localhost:{PORT}")
 DEMO_MODE = env("COMPOSTIQ_DEMO_MODE", "1") == "1"
 SIM_ENABLED = env("COMPOSTIQ_SIMULATOR", "1") == "1"        # in-process simulated units (labelled SIM); a real ESP32 always wins for its unit
 

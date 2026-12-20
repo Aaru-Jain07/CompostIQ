@@ -37,6 +37,21 @@ export function initMotion() {
   let ticking = false;
   const upd = () => { ticking = false; const vh = innerHeight;
     par.forEach(n => { const r = n.parentElement.getBoundingClientRect(); if (r.bottom < 0 || r.top > vh) return; n.style.transform = `translate3d(${((r.top - vh / 2) * -.04).toFixed(1)}px,0,0)`; });
-    if (band) { const r = band.getBoundingClientRect(); if (r.bottom > 0 && r.top < vh) band.style.transform = `translate3d(${(-(scrollY * .35) % 1400).toFixed(1)}px,0,0)`; } };
+  };
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true }); upd();
+  // conveyor belt: runs on its own; scrolling (either way) speeds it up, then it eases back to its idle pace
+  if (band) {
+    const strip = band.parentElement, rl = document.getElementById('rollL'), rr = document.getElementById('rollR');
+    let off = 0, v = 70, boost = 0, lastY = scrollY, last = performance.now(), on = false, half = 0;
+    const measure = () => { half = band.scrollWidth / 2; }; measure(); addEventListener('resize', measure);
+    const crates = [...band.children];
+    const step = now => { const dt = Math.min(.05, (now - last) / 1000); last = now;
+      const dy = scrollY - lastY; lastY = scrollY; boost += (Math.min(900, Math.abs(dy) / Math.max(dt, .001) * .5) - boost) * .08;
+      off = (off + (v + boost) * dt) % (half || 1);
+      band.style.transform = `translate3d(${(-off).toFixed(1)}px,0,0)`; strip.style.setProperty('--bp', (-off).toFixed(1) + 'px');
+      const rot = (off / 28 * 57.3) % 360 + 'deg'; rl.style.setProperty('--rot', rot); rr.style.setProperty('--rot', rot);
+      const wob = Math.min(6, boost / 90); crates.forEach((c, i) => { c.style.transform = wob > .3 ? `rotate(${(Math.sin(now / 120 + i) * wob * .5).toFixed(2)}deg)` : ''; });
+      if (on) requestAnimationFrame(step); };
+    new IntersectionObserver(es => { const was = on; on = es[0].isIntersecting; if (on && !was) { last = performance.now(); requestAnimationFrame(step); } }).observe(strip);
+  }
 }
