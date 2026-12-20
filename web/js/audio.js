@@ -32,6 +32,7 @@ export const Sound = {
   get ctx() { return ctx; },
   unlock() { build(); if (ctx && ctx.state === 'suspended' && enabled) ctx.resume(); return ctx; },
   set(v) {
+    if (!v && activeScore) activeScore();          // muting during the ad silences the score immediately
     enabled = v; try { localStorage.setItem('compostiq_sound', v ? '1' : '0'); } catch (e) {}
     if (v) this.unlock();
     if (bus) bus.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.08);
@@ -50,9 +51,11 @@ export const Sound = {
 };
 
 // ---------- primitives ----------
+// while the ad score is being scheduled, every voice goes through the score's own bus, so a skip can silence all of it at once
+let route = null, activeScore = null;
 function out(node, dry = 1, wet = 0) {
-  const g = ctx.createGain(); g.gain.value = dry; node.connect(g); g.connect(bus);
-  if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(verb); }
+  const g = ctx.createGain(); g.gain.value = dry; node.connect(g); g.connect(route ? route.dry : bus);
+  if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(route ? route.wet : verb); }
 }
 function voice(t, { type = 'sine', f0 = 440, f1, dur = .2, a = .005, gain = .3, r = .15, filter, q = 1, wet = 0, pan = 0, dest }) {
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type;
@@ -136,6 +139,9 @@ export function scheduleAdScore(plan, elapsed = 0) {
   const endB = totalShotBeats + plan.statBeats;
   const live = t => t >= ctx.currentTime - 0.01;
   const nodes = [];
+  const sDry = ctx.createGain(), sWet = ctx.createGain(); sDry.connect(bus); sWet.connect(verb);
+  route = { dry: sDry, wet: sWet };
+  try {
   // sub drone with side-chain pump
   const dr = ctx.createGain(); dr.gain.value = 0.0001; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240;
   dr.connect(lp); out(lp, 1, .1);
@@ -170,7 +176,14 @@ export function scheduleAdScore(plan, elapsed = 0) {
     impact(tEnd); upiChime(tEnd + BEAT * 1.5, .2);
     [440, 554.4, 659.3, 987.8].forEach((f, i) => bell(tEnd + BEAT * 2.5 + i * .04, f, .09, 3.2));
   }
-  const stop = () => { nodes.forEach(o => { try { o.stop(); } catch (e) {} }); };
+  } finally { route = null; }
+  // skip = a 120 ms fade on the score's bus (no click), then every queued note is cut loose
+  let stopped = false;
+  const stop = () => { if (stopped) return; stopped = true; const n = ctx.currentTime;
+    for (const g of [sDry, sWet]) { try { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + .12); } catch (e) {} }
+    nodes.forEach(o => { try { o.stop(n + .15); } catch (e) {} });
+    setTimeout(() => { try { sDry.disconnect(); sWet.disconnect(); } catch (e) {} }, 300); };
   stop.t0 = t0;
+  activeScore = () => { stop(); activeScore = null; };
   return stop;
 }
