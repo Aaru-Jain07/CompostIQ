@@ -40,7 +40,7 @@ import { apply, langSelect, setLang } from '/js/i18n.js';
 import { el, $, $$, api, toast, idem, inr } from '/js/core.js';
 apply(); $('#langSlot').appendChild(langSelect('lang'));
 const q = new URLSearchParams(location.search);
-if (q.get('demo')) { const c = await api('config'); if (c.demo_buyer_link) location.replace(c.demo_buyer_link); }
+if (q.get('demo')) { const c = await api('config').catch(() => ({})); if (c.demo_buyer_link) { location.replace(c.demo_buyer_link); await new Promise(() => {}); } }   // stop here: the demo link takes over
 const tok = location.pathname.startsWith('/b/') ? location.pathname.split('/')[2] : null;
 const me = tok ? null : (await api('auth/me').catch(() => ({ user: null }))).user;
 if (!tok && (!me || me.role !== 'BUYER')) { location.replace('/signin.html?next=/buyer.html'); }

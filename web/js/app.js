@@ -143,7 +143,7 @@ function renderNav() {
     v.id === 'alerts' && S.openAlerts ? el('span', { class: 'ct', text: S.openAlerts }) : el('span', { class: 'kb', text: i < 9 ? String(i + 1) : '' }))));
 }
 $('#me').replaceChildren(el('div', { style: { fontWeight: 600 }, text: ME.name }), el('div', { class: 'k', text: String(ME.role).replace('_', ' ') + (ME.society ? ' · ' + ME.society.name : ' · ALL SOCIETIES') }),
-  isOp ? el('a', { class: 'btn sm', href: '/operator.html', style: { marginTop: '10px' }, text: '📱 Operator app ↗' }) : null);
+  ...(isOp ? [el('a', { class: 'btn sm', href: '/operator.html', style: { marginTop: '10px' }, text: '📱 Operator app ↗' })] : []));
 $('#langSlot').appendChild(langSelect()); Sound.bindButton($('#snd'));
 $('#out').addEventListener('click', async () => { await api('auth/logout', { method: 'POST' }); location.href = '/'; });
 $('#notif').addEventListener('click', async () => { if (!('Notification' in window)) return toast('This browser has no notifications'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Alerts on: critical sensor faults, overheating, verified payments.' : 'Notifications blocked'); });

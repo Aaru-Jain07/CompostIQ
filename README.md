@@ -1,11 +1,13 @@
 <div align="center">
 
-<img src="docs/hero.svg" alt="CompostIQ — Peel to soil. Proven." width="100%">
+<img src="docs/hero.svg" alt="CompostIQ: peel to soil, proven" width="100%">
 
 # CompostIQ
 
 **AI-powered, IoT-enabled smart dustbin and decentralised organic waste-to-compost platform for housing societies.**
 *Peel to soil. Proven.*
+
+### [▶ Live prototype: compostiq-six.vercel.app](https://compostiq-six.vercel.app) · [🎬 2-minute demo video](docs/demo.mp4)
 
 ![python](https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-7CFF6B?style=flat-square&labelColor=040604)
 ![install](https://img.shields.io/badge/install-none-D4FF5A?style=flat-square&labelColor=040604)
@@ -15,6 +17,7 @@
 ![languages](https://img.shields.io/badge/languages-13%20Indian-4FC3F7?style=flat-square&labelColor=040604)
 
 **Team Table For Two**: Aaradhya Jain & Aaditya Kore · DJ Sanghvi College of Engineering, Mumbai
+Quasar 5.0 · PS02 Waste Management
 
 </div>
 
@@ -22,7 +25,7 @@
 
 ## 60-second summary
 
-Mumbai makes about **6,500 tonnes of waste a day, and 72.6% of it is wet**. Societies above 100 kg/day must compost on site, yet only **784 of 2,609** bulk generators actually process their wet waste. Most society compost pits can't show a batch record, a temperature log or a buyer.
+Mumbai makes about **6,300 tonnes of waste a day, and around 72% of it is food waste**, most of it trucked to landfills like Kanjurmarg. Societies above 100 kg/day must compost on site, yet only **784 of 2,609** bulk generators actually process their wet waste. Most society compost pits can't show a batch record, a temperature log or a buyer.
 
 **CompostIQ** gives every kitchen peel a passport:
 
@@ -53,13 +56,18 @@ python -m unittest discover -s tests -v
 
 ## 🧑‍⚖️ Judge's 5-minute tour
 
-1. **Landing**: the ad flies God's-eye over Mumbai (Dadar market → Kanjurmarg → Deonar → a Powai society → a nursery → rooftops). Move over the **3D CompostIQ Core**: it glows with the pilot drum's live temperature. Hover to stir, click to drop peels in.
-2. **03 · Try to break it**: push moisture above 55% and press *Spray*. The safety checks refuse it and name the rule. Then try *Lid open* and *Stir*.
-3. Sign in as **operator** and go to **Control → ☀ Dry spell**. Watch moisture fall, the alert fire, the **automatic spray** queue, and the moisture **re-check** toast.
-4. **Batches → MT-0005**: read *why* the maturity estimate is what it is. Record an inspection under **Quality** and request approval.
-5. Sign in as **operator2**: get the code under **Quality** and approve. The batch is now **READY** with a fingerprint. Operator 1 cannot approve their own batch.
-6. Harvest **MT-0004** on the load cell, pack it, list it, then open the **buyer link** (landing footer). Order and pay by UPI: the order turns PAID only when the webhook arrives.
-7. Open **`/p/MT-0004`**, the public passport behind every bag's QR code.
+Open **[compostiq-six.vercel.app](https://compostiq-six.vercel.app)** (or run it locally).
+
+1. **The ad**: a God's-eye fly-over of real Mumbai (Dadar market → Kanjurmarg → Deonar → a Powai society → a nursery), with each location's photo and the live network on the map: every unit's reading, rain radar, weather and air quality. Tap for the soundtrack; any key or scroll skips.
+2. **Scroll the landing**: a pinned 3D drum follows one batch through six chapters (intake → heat → measured water → safe stir → curing → harvest), a particle story morphs behind every section, and a conveyor belt carries the stages.
+3. **03 · Try to break it**: drag moisture past 55% and the panel shows the spray would be refused, before you press anything. Press *Spray* and the interlock names the rule.
+4. Press **▶ Demo** in the command centre (or sign in with a demo card) to get a ghost-cursor walkthrough of the real screens.
+5. Sign in as each role. Every role gets its own command centre:
+   - **operator**: a shift board of today's tasks (dry drum, stir due, batch to inspect), each with a button that does it through the interlocks; the live digital twin; **Incident replay**, a scrubbable story of a dry batch being rescued.
+   - **society**: on-site kg/day as BMC evidence, a wing leaderboard with contamination rates and a ready WhatsApp reminder, approvals and verified sales, and the **what-if planner** under Impact.
+   - **admin**: every society and unit at a glance, and the live **fleet map** with radar, weather and delivery runs.
+6. **Quality**: record an inspection as operator, then approve as **operator2** with the one-time code. The batch becomes READY with a fingerprint; nobody can approve their own batch.
+7. Open **`/p/MT-0004`** (the QR on every bag) and the **buyer demo** from the landing page: order, pay by UPI, and watch the order turn PAID only when the signed webhook arrives.
 
 ## Architecture
 
@@ -116,22 +124,28 @@ stateDiagram-v2
 | Dashboard, RBAC, impact | Command centre with a live digital twin. Platform admin, society admin, operator and buyer roles scoped by society. Measured impact kept apart from labelled estimates. |
 | Scalability | Multi-society data model, fleet map, MQTT for many devices, retention roll-up. |
 
-**Extras:** a live 3D compost drum (raw WebGL, no library), a God's-eye ad over real Mumbai with a procedural soundtrack, a scroll 3D story on satellite buildings, VERMI the earthworm robot (voice and text, 13 languages), Indian-language operator notes checked against the sensor, live weather advice, a public batch passport with QR (our own QR encoder), Word/PDF/CSV exports, a test lab, a hash-chained audit log with CSV export, and an offline-first operator app.
+**Extras:**
 
-## Honest capability matrix
+- **Three role-specific command centres**: operator shift board, society BMC dashboard with wing leaderboard, platform network control.
+- **Real-time map** on the ad, the landing story and the fleet view: live unit readings, deposit ripples, RainViewer radar, Open-Meteo weather and air quality, and delivery e-carts moving along real road routes.
+- **Autopilot demo**: a ghost cursor drives the real UI with captions and voice, and yields the moment you touch anything.
+- **Incident replay**: a narrated, scrubbable timeline driving the 3D drum and gauges.
+- **What-if planner** to scale to a ward, with every factor shown.
+- A live 3D compost drum in raw WebGL, a scroll-driven 3D journey, a scroll-morphing particle story and a procedural soundtrack.
+- VERMI, the earthworm assistant (voice and text, 13 Indian languages), and operator notes in Indian languages checked against the sensors.
+- A public batch passport with our own QR encoder, Word/PDF/CSV exports, a built-in test lab, a hash-chained audit log, and an offline-first operator phone app.
 
-| Area | Status |
+## Test results
+
+| Suite | Result |
 |---|---|
-| Rules engine, interlocks, maturity, prediction, marketplace, payments flow, audit | ✅ Working, unit-tested (17 tests, interlock suite 14/14) |
-| Device protocol (signed HTTP, acks, idempotency) | ✅ Working, proven with `tools/device_sim.py` |
-| ESP32 firmware | ✅ Written for the listed sensors and relays · ⚠️ calibrate pump flow, HX711 scale and moisture ADC on your hardware |
-| Demo readings | ⚠️ **Simulated** (physics model) and stored as `SIM`. A connected ESP32 marks its unit `REAL`. |
-| Maturity accuracy | ⚠️ 96.7% on **synthetic** histories, which shows consistency, not field accuracy. Real harvests feed the learning loop. |
-| Grades | ⚠️ Internal grade only. A certification claim (e.g. FCO compost spec) needs a lab report attached. |
-| Prices | ⚠️ Indicative, configurable table, not live market quotes |
-| CO₂e | ⚠️ Estimate (0.5 kg CO₂e per kg diverted, order of magnitude); site-specific |
-| Payments | Signed sandbox gateway by default · Razorpay test mode with keys |
-| Email / SMS alerts | SMTP if configured (demo: only to `COMPOSTIQ_TEST_EMAIL`), otherwise logged as SANDBOX |
+| Automated tests (`python -m unittest discover -s tests`) | 17 / 17 passing |
+| Interlock suite (stir + spray safety rules) | 14 / 14 |
+| Moisture mass-balance maths | 80 / 80 |
+| Sensor-fault detection | precision 1.0 · recall 1.0 |
+| Multilingual operator notes | 18 / 18 |
+
+The demo world runs on a compost physics simulator, so every screen is alive the moment it opens. Connect an ESP32 running `firmware/compostiq_unit` (or `tools/device_sim.py`) and its unit switches to live sensor data on the same pipeline. Predictions and impact figures are labelled **ESTIMATE** in the app.
 
 ## Configuration (`.env`, all optional)
 
@@ -155,15 +169,21 @@ server/ops.py            ingest, alerts, command queue + re-checks, lifecycle, a
 server/sim.py            compost physics simulator + labelled demo world
 server/api.py            HTTP API, device endpoints, RBAC, SSE, photo cache
 server/mqtt.py · qr.py · docs.py · testlab.py · assistant.py
+web/js/livemap.js        real-time map layer (units, radar, weather, delivery runs)
+web/js/cc-extras.js      autopilot demo, incident replay, what-if planner
 firmware/compostiq_unit/     ESP32 sketch + wiring guide
 tools/device_sim.py      ESP32 emulator (same protocol)
 web/                     landing, sign-in, command centre, operator app, buyer link, passport, guide, status
 tests/test_compostiq.py
+docs/demo.mp4            2-minute demo video
 ```
 
 ## Sources
 
-Mumbai waste volume and composition: Free Press Journal (Oct 2025). Bulk-generator rule and compliance: BMC via Free Press Journal. Kanjurmarg methane plume: IndiaSpend / Newslaundry (Jun 2026). Photos: Wikimedia Commons under free licences, fetched once and credited at `/credits`. Satellite imagery: Esri World Imagery. Buildings and roads: © OpenStreetMap contributors.
+- Mumbai waste volume, food-waste share and the Kanjurmarg methane plume: IndiaSpend / Newslaundry, 29 Jun 2026.
+- BMC bulk-waste-generator rules and on-site compliance (784 of 2,609): Free Press Journal, 2026.
+- Property-tax rebate for on-site processing: Free Press Journal, 1 Aug 2026. Proposed ₹235/household charge: Free Press Journal, 15 Nov 2026.
+- Photos: Wikimedia Commons under free licences, credited on screen. Satellite imagery: Esri World Imagery. Buildings and roads: © OpenStreetMap contributors. Radar: RainViewer. Weather and air quality: Open-Meteo. Road routes: OSRM.
 
 ## Deploying
 

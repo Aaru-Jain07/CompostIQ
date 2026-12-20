@@ -7,12 +7,14 @@ The moment a real device posts signed readings for a unit, the simulator stops d
 The model (per chamber): temperature follows the classic composting curve (mesophilic rise -> thermophilic plateau -> decline ->
 curing to ambient), dips when stirred and re-heats while the pile is still active; moisture drifts with evaporation and responds to
 water (mass balance) and dry material; mass decays as organic matter mineralises. Mumbai ambient has a day/night cycle."""
+import hashlib
 import json
 import math
 import random
 import threading
 from datetime import timedelta
 
+from . import config as C
 from . import engine
 from .db import q, q1, scalar, set_setting, tx
 from .security import audit, enc, hash_password, iso, now, new_token, sha
@@ -219,7 +221,9 @@ def load():
             counts["societies"] += 1
             counts["units"] += 1
         for bid, name, kind, area, lat, lon, demand, maxp, ming, lang in BUYERS:
-            tok = new_token(16)
+            # serverless hosts run several short-lived copies of the demo world: derive the DEMO buyers' link tokens from the
+            # deployment's session key so every copy issues the same /b/<token> (real buyers still get random tokens)
+            tok = (hashlib.sha256(((C.env('COMPOSTIQ_SESSION_KEY') or 'compostiq-demo-session-key|' + C.ROOT) + '|buyer|' + bid).encode()).hexdigest()[:22]) if C.SERVERLESS else new_token(16)
             c.execute("""INSERT OR IGNORE INTO buyers(id,name,kind,area,lat,lon,demand_kg_month,max_price,min_grade,contact_enc,contact_masked,email,
                          token_hash,token_hint,lang,synthetic,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                       (bid, name, kind, area, lat, lon, demand, maxp, ming, enc("+9198200" + f"{rnd.randint(10000, 99999)}"), "+91 98xxxx" + f"{rnd.randint(1000, 9999)}",
