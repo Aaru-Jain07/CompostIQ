@@ -281,3 +281,10 @@ main>.sec:not(.story){background:linear-gradient(90deg,rgba(4,6,4,.72) 0%,rgba(4
 @media (max-width:700px){.belt-strip{height:90px}.roller{width:40px;height:40px}}
 .pqr a{display:block;cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1)}.pqr a:hover{transform:scale(1.04)}.qr-hint{display:block;margin-top:6px;font:500 10.5px var(--f-m);color:#8fb59b;text-align:center}
 .belt-strip{-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+
+/* ad: photoreal 3D Mumbai (Google 3D tiles via CesiumJS) */
+.tour .geo.pr .cesium-widget,.tour .geo.pr .cesium-widget canvas{width:100%;height:100%;outline:none}
+.pr-cards{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.pr-pin{position:absolute;left:0;top:0;will-change:transform}.pr-pin>.gcard{transform:translate(-50%,-100%)}
+.pr-credits{position:absolute;right:10px;bottom:8px;z-index:5;max-width:60vw;font:500 10px var(--f-m);color:#cfe3d6;opacity:.85;pointer-events:auto}
+.pr-credits img{max-height:16px;vertical-align:middle}.pr-credits a{color:#cfe3d6}

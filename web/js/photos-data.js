@@ -15,7 +15,18 @@ export const PHOTOS = [
   "lon": 72.8432,
   "zoom": 15.8,
   "pitch": 62,
-  "bearing": -18
+  "bearing": -18,
+  "geoq": [
+   "Dadar market",
+   "Dadar vegetable",
+   "vegetable market",
+   "Dadar"
+  ],
+  "near": [
+   19.0176,
+   72.8432,
+   1.5
+  ]
  },
  {
   "slug": "kanjurmarg-landfill",
@@ -32,7 +43,17 @@ export const PHOTOS = [
   "lon": 72.9465,
   "zoom": 15.2,
   "pitch": 58,
-  "bearing": 30
+  "bearing": 30,
+  "geoq": [
+   "Kanjurmarg landfill",
+   "Kanjurmarg dumping",
+   "Kanjurmarg"
+  ],
+  "near": [
+   19.1315,
+   72.9465,
+   2.5
+  ]
  },
  {
   "slug": "deonar",
@@ -49,7 +70,17 @@ export const PHOTOS = [
   "lon": 72.929,
   "zoom": 15.2,
   "pitch": 60,
-  "bearing": -40
+  "bearing": -40,
+  "geoq": [
+   "Deonar dumping",
+   "Deonar landfill",
+   "Deonar"
+  ],
+  "near": [
+   19.0665,
+   72.929,
+   2.5
+  ]
  },
  {
   "slug": "garbage-truck",
@@ -60,8 +91,24 @@ export const PHOTOS = [
    "municipal garbage truck"
   ],
   "caption": "Wet waste rides across the city only to rot and release methane",
-  "place": null,
-  "city": "Mumbai"
+  "place": "Sion · on the road to Deonar",
+  "city": "Mumbai",
+  "geoq": [
+   "garbage truck",
+   "garbage",
+   "BMC truck",
+   "waste collection"
+  ],
+  "near": [
+   19.07,
+   72.88,
+   25
+  ],
+  "lat": 19.0441,
+  "lon": 72.864,
+  "zoom": 15.6,
+  "pitch": 60,
+  "bearing": 20
  },
  {
   "slug": "segregation-bins",
@@ -78,19 +125,45 @@ export const PHOTOS = [
   "lon": 72.905,
   "zoom": 16.4,
   "pitch": 64,
-  "bearing": 12
+  "bearing": 12,
+  "geoq": [
+   "dustbin",
+   "waste bin",
+   "garbage bin",
+   "Hiranandani Gardens"
+  ],
+  "near": [
+   19.1197,
+   72.905,
+   20
+  ]
  },
  {
   "slug": "sensor-board",
   "word": "ad_w6",
   "search": [
-   "ESP32 development board",
-   "Arduino sensor breadboard",
-   "microcontroller board sensors"
+   "Hiranandani Gardens Powai",
+   "Powai skyline",
+   "Mumbai housing society"
   ],
-  "caption": "An ESP32 reads temperature, moisture and weight every minute",
-  "place": null,
-  "city": "Mumbai"
+  "caption": "Every society drum is sensed: heat, moisture and weight every minute",
+  "place": "Hiranandani Gardens · Powai",
+  "city": "Mumbai",
+  "geoq": [
+   "Hiranandani Gardens",
+   "Powai housing",
+   "Powai"
+  ],
+  "near": [
+   19.1197,
+   72.905,
+   3
+  ],
+  "lat": 19.1176,
+  "lon": 72.906,
+  "zoom": 15.8,
+  "pitch": 62,
+  "bearing": -30
  },
  {
   "slug": "compost-turning",
@@ -101,8 +174,23 @@ export const PHOTOS = [
    "composting windrow"
   ],
   "caption": "Stirred on schedule — and refused when it isn't safe",
-  "place": null,
-  "city": "Mumbai"
+  "place": "Neelkanth Heights · Powai (pilot)",
+  "city": "Mumbai",
+  "geoq": [
+   "compost",
+   "composting",
+   "organic waste"
+  ],
+  "near": [
+   19.07,
+   72.88,
+   30
+  ],
+  "lat": 19.1192,
+  "lon": 72.9058,
+  "zoom": 16.2,
+  "pitch": 62,
+  "bearing": 40
  },
  {
   "slug": "finished-compost",
@@ -119,7 +207,17 @@ export const PHOTOS = [
   "lon": 72.9058,
   "zoom": 16.8,
   "pitch": 66,
-  "bearing": 70
+  "bearing": 70,
+  "geoq": [
+   "compost",
+   "vermicompost",
+   "soil"
+  ],
+  "near": [
+   19.07,
+   72.88,
+   30
+  ]
  },
  {
   "slug": "plant-nursery",
@@ -136,7 +234,17 @@ export const PHOTOS = [
   "lon": 72.9168,
   "zoom": 16.2,
   "pitch": 62,
-  "bearing": -60
+  "bearing": -60,
+  "geoq": [
+   "plant nursery",
+   "nursery",
+   "garden centre"
+  ],
+  "near": [
+   19.07,
+   72.88,
+   25
+  ]
  },
  {
   "slug": "rooftop-garden",
@@ -153,6 +261,16 @@ export const PHOTOS = [
   "lon": 72.83,
   "zoom": 16.0,
   "pitch": 62,
-  "bearing": 140
+  "bearing": 140,
+  "geoq": [
+   "terrace garden",
+   "rooftop garden",
+   "garden"
+  ],
+  "near": [
+   18.996,
+   72.83,
+   15
+  ]
  }
 ];

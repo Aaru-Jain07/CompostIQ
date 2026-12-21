@@ -24,7 +24,7 @@ from .security import audit, check_password, enc, hash_password, iso, mask_phone
 
 ROLES = ("PLATFORM_ADMIN", "SOCIETY_ADMIN", "OPERATOR", "BUYER")
 STAFF = ("PLATFORM_ADMIN", "SOCIETY_ADMIN", "OPERATOR")
-MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
+MIME = {".glb": "model/gltf-binary", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
         ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json",
         ".ico": "image/x-icon", ".md": "text/plain; charset=utf-8", ".woff2": "font/woff2", ".wav": "audio/wav", ".ino": "text/plain; charset=utf-8",
         ".txt": "text/plain; charset=utf-8"}
@@ -350,6 +350,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path.startswith("/api/"):
                 return self.api(method, path, qs)
+            if path.startswith("/v1/3dtiles/"):
+                return self.tiles3d(url)
             return self.static(path)
         except (ApiError, OpError) as e:
             self.send_json({"error": e.code, "message": e.msg}, e.status)
@@ -362,6 +364,30 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             traceback.print_exc()
             self.send_json({"error": "SERVER", "message": type(e).__name__}, 500)
+
+    # -- Google Photorealistic 3D Tiles, proxied so the API key never reaches the browser --
+    def tiles3d(self, url):
+        if not C.GOOGLE_MAPS_API_KEY:
+            return self.send_bytes(b"3D tiles not configured", "text/plain", status=404)
+        if ".." in url.path or not re.fullmatch(r"/v1/3dtiles/[A-Za-z0-9_\-./]+", url.path):
+            return self.send_bytes(b"bad path", "text/plain", status=400)
+        rate_limit("t3:" + self.client_address[0], 4000, 60)
+        params = [(k, v) for k, v in urllib.parse.parse_qsl(url.query) if k in ("session",)]
+        upstream = "https://tile.googleapis.com" + url.path + "?" + urllib.parse.urlencode(params + [("key", C.GOOGLE_MAPS_API_KEY)])
+        try:
+            req = urllib.request.Request(upstream, headers={"User-Agent": "CompostIQ/1.0", "Referer": C.PUBLIC_URL or "https://compostiq.local"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                data, ctype, cc = r.read(), r.headers.get("Content-Type", "application/octet-stream"), r.headers.get("Cache-Control", "private, max-age=3600")
+        except urllib.error.HTTPError as e:
+            return self.send_bytes(("upstream %d" % e.code).encode(), "text/plain", status=e.code if e.code in (400, 403, 404, 429) else 502)
+        except Exception:
+            return self.send_bytes(b"upstream unavailable", "text/plain", status=502)
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cc)
+        self.end_headers()
+        self.wfile.write(data)
 
     # -- static --
     def static(self, path):
@@ -807,7 +833,7 @@ class Handler(BaseHTTPRequestHandler):
             demo_users = [] if not C.DEMO_MODE else [{"email": e, "name": n, "role": r} for e, n, r, *_ in seed.DEMO_USERS]
             return self.send_json({"demo": C.DEMO_MODE, "photos": photos_cfg(), "google_client_id": C.GOOGLE_CLIENT_ID, "oauth": integrations.oauth_providers(),
                                    "llm": integrations.llm_status(), "email": integrations.email_status(), "mqtt": mqtt.STATUS, "demo_users": demo_users,
-                                   "public_url": C.PUBLIC_URL,
+                                   "public_url": C.PUBLIC_URL, "photoreal3d": bool(C.GOOGLE_MAPS_API_KEY),
                                    "demo_buyer_link": ("/b/" + (get_setting("demo_buyer_tokens", {}) or {}).get("B01", "")) if C.DEMO_MODE and get_setting("demo_buyer_tokens") else None})
         if seg[0] == "qr":
             return self.send_bytes(qr.svg(qs.get("d", "CompostIQ")[:200], int(qs.get("s", 6))).encode(), "image/svg+xml")

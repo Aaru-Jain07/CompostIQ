@@ -70,6 +70,10 @@ MQTT_PREFIX = env("MQTT_PREFIX", "compostiq")
 GEMINI_API_KEY = env("GEMINI_API_KEY")
 GROQ_API_KEY = env("GROQ_API_KEY")
 
+# Real 3D city for the ad: Google Photorealistic 3D Tiles (Map Tiles API). The key stays here; the browser fetches tiles
+# through /v1/3dtiles/* on this server, which adds the key. Unset -> the ad uses the free satellite + OSM-buildings map.
+GOOGLE_MAPS_API_KEY = env("GOOGLE_MAPS_API_KEY")
+
 # Sign-in providers
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 GITHUB_CLIENT_ID = env("GITHUB_CLIENT_ID")

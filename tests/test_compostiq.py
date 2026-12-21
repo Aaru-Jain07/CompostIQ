@@ -182,3 +182,20 @@ class Flow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Photoreal3DProxyTest(unittest.TestCase):
+    def test_tiles_proxy_is_off_without_key_and_rejects_bad_paths(self):
+        import io, urllib.parse
+        from server import api, config as C
+        class H(api.Handler):
+            def __init__(self): self.out = []; self.client_address = ("127.0.0.1", 1)
+            def send_bytes(self, data, ctype, name=None, status=200): self.out.append(status)
+        old = C.GOOGLE_MAPS_API_KEY
+        try:
+            C.GOOGLE_MAPS_API_KEY = None
+            h = H(); h.tiles3d(urllib.parse.urlparse("/v1/3dtiles/root.json")); self.assertEqual(h.out, [404])
+            C.GOOGLE_MAPS_API_KEY = "k"
+            h = H(); h.tiles3d(urllib.parse.urlparse("/v1/3dtiles/../secret")); self.assertEqual(h.out, [400])
+        finally:
+            C.GOOGLE_MAPS_API_KEY = old

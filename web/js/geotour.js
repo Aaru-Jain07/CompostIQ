@@ -10,7 +10,7 @@
 import { el } from './core.js';
 import { makeMap, flight, lerpCam, ease, satelliteCityStyle, warmMumbai } from './geo3d.js';
 import { attachLive } from './livemap.js';
-import { addTraffic } from './traffic.js';
+import { photorealStage } from './photoreal.js';
 import { loadInto } from './photos.js';
 
 const ORBIT = { center: [72.87, 19.07], zoom: 10.45, pitch: 48, bearing: -24 };     // the whole city: Colaba to Borivali, the harbour and the creek
@@ -23,8 +23,18 @@ function prefetch(p) {     // warm the HTTP cache with the satellite tiles aroun
   for (const z of [13, 14, 15]) { const [x, y] = tileXY(p.lon, p.lat, z); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) new Image().src = SAT(z, x + i, y + j); }
 }
 
+// is the real photoreal 3D city configured on this server (GOOGLE_MAPS_API_KEY)? then the ad flies through it
+async function photorealOn() {
+  try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 1500);
+    const c = await (await fetch('/api/config', { signal: ctl.signal })).json(); clearTimeout(to); return !!c.photoreal3d; } catch (e) { return false; }
+}
+
 export async function geoStage(root, shots, budget = 4000) {
   if (!shots.length || !shots.some(p => p.lat != null)) return null;
+  const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(max-width:700px)').matches;
+  if (await photorealOn()) {
+    try { const pr = await photorealStage(root, shots, budget + 2500, { lowEnd }); if (pr) return pr; } catch (e) { /* fall back to the free map below */ }
+  }
   const box = el('div', { class: 'geo', 'aria-hidden': 'true' });
   root.prepend(box);
   warmMumbai(); shots.slice(0, 4).forEach(prefetch);
@@ -36,9 +46,6 @@ export async function geoStage(root, shots, budget = 4000) {
   // the city is live during the ad too: every unit's real reading, deposits as ripples, rain radar, weather and the IST clock
   const hudBox = el('div', { class: 'lv-adhud' }); box.appendChild(hudBox);
   const live = attachLive(map, { hud: hudBox, compact: true, labels: true });
-  // the streets under each stop come alive: cars, BEST buses, kaali-peeli taxis, autos and people on the real road network
-  const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(max-width:700px)').matches;
-  const traffic = addTraffic(map, lowEnd ? { cars: 140, people: 160 } : { cars: 260, people: 340 });
   // the focus point sits at ~68% of the screen height so each photo stands up into the sky above its pin
   const pad = () => { try { map.setPadding({ top: Math.round((box.clientHeight || innerHeight) * .36), bottom: 0, left: 0, right: 0 }); } catch (e) {} };
   pad();
@@ -78,7 +85,7 @@ export async function geoStage(root, shots, budget = 4000) {
     kind: 'geo',
     map,
     first: loadImg(0),
-    destroy() { live.stop(); traffic.stop(); try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
+    destroy() { live.stop(); try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
     watch,
     layout() { map.resize(); pad(); },
     sample(i, local, glide, loop) {
