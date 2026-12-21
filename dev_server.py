@@ -64,7 +64,7 @@ def main():
    ___                            _   ___ ___
   / __|___ _ __  _ __  ___ ___| |_|_ _/ _ \\    Peel to soil. Proven.
  | (__/ _ \\ '  \\| '_ \\/ _ (_-<  _|| | (_) |   AI + IoT smart dustbin & decentralised compost platform
-  \\___\\___/_|_|_| .__/\\___/__/\\__|___\\__\\_\\   team Table For Two
+  \\___\\___/_|_|_| .__/\\___/__/\\__|___\\__\\_\\   team Mariners
                 |_|
 
   Open  {url}

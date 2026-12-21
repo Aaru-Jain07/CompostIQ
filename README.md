@@ -16,7 +16,7 @@
 ![interlocks](https://img.shields.io/badge/interlock%20suite-14%2F14-7CFF6B?style=flat-square&labelColor=040604)
 ![languages](https://img.shields.io/badge/languages-13%20Indian-4FC3F7?style=flat-square&labelColor=040604)
 
-**Team Table For Two**: Aaradhya Jain & Aaditya Kore · DJ Sanghvi College of Engineering, Mumbai
+**Team Mariners**: Aaradhya Jain (Leader), Aaditya Kore & Vivan Chheda · DJ Sanghvi College of Engineering, Mumbai
 Quasar 5.0 · PS02 Waste Management
 
 </div>

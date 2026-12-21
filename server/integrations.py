@@ -16,7 +16,7 @@ from email.mime.text import MIMEText
 
 from . import config as C
 
-UA = {"User-Agent": "CompostIQ/1.0 (hackathon prototype; team Table For Two)"}
+UA = {"User-Agent": "CompostIQ/1.0 (hackathon prototype; team Mariners)"}
 
 
 def http_json(url, data=None, headers=None, timeout=6, method=None):

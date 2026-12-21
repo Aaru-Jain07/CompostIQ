@@ -160,7 +160,7 @@ def rate_limit(key, n, per_s):
 
 
 # ---------------- photos (Wikimedia Commons, free licences, cached locally with credits) ----------------
-UA = {"User-Agent": "CompostIQ-demo/1.0 (hackathon prototype by team Table For Two; photo cache)"}
+UA = {"User-Agent": "CompostIQ-demo/1.0 (hackathon prototype by team Mariners; photo cache)"}
 _PHOTO_LOCK = threading.Lock()
 _PHOTO_MISS = {}
 
