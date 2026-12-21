@@ -90,7 +90,7 @@ async function vectorTiles(lat, lon, ms = 6000) {
       const b = L.building; if (b) b.feats.forEach((f, k) => { if (f.type !== 3) return; const pr = props(b, f);
         for (const r of rings(f.geom)) {
           let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
-          if (a >= 0 || r.length < 4) continue;                                   // outer rings only (holes skipped)
+          if (a <= 0 || r.length < 4) continue;                                   // outer rings only (MVT: exterior = positive area; holes skipped)
           let cx = 0, cy = 0; r.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= r.length; cy /= r.length;
           if (cx < 0 || cy < 0 || cx > b.extent || cy > b.extent) continue;       // each building once, from the tile that owns it
           const p = r.map(q => toLocal(X + q[0] / b.extent, Y + q[1] / b.extent)), id = X * 1e6 + Y * 1e3 + k + cx;
@@ -435,6 +435,7 @@ const KIND_MODELS = { car: ['car-white', 'car-silver', 'car-grey', 'car-red', 'c
 const V0 = { car: 11, taxi: 9.5, auto: 8, bus: 7.5 }, LEN = { car: 4.6, taxi: 4.4, auto: 3, bus: 12.5 };
 
 // ---------------- the stage ----------------
+export const _debug = { vectorTiles };
 export async function twinStage(root, shots, budget = 6000, { lowEnd = false } = {}) {
   if (!shots.length) return null;
   const canvas = el('canvas', { class: 'twin-c' });
