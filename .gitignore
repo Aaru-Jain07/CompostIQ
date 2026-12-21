@@ -6,3 +6,4 @@ web/photos/*.jpg
 .env
 firmware/compostiq_unit/secrets.h
 __pycache__/
+ovtiles/

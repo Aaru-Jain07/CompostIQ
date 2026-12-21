@@ -835,6 +835,20 @@ class Handler(BaseHTTPRequestHandler):
                                    "llm": integrations.llm_status(), "email": integrations.email_status(), "mqtt": mqtt.STATUS, "demo_users": demo_users,
                                    "public_url": C.PUBLIC_URL, "photoreal3d": bool(C.GOOGLE_MAPS_API_KEY),
                                    "demo_buyer_link": ("/b/" + (get_setting("demo_buyer_tokens", {}) or {}).get("B01", "")) if C.DEMO_MODE and get_setting("demo_buyer_tokens") else None})
+        if seg[0] == "public" and len(seg) == 5 and seg[1] == "ovtile":             # Overture buildings tile (see server/overture.py), CDN-cached for 30 days
+            from . import overture
+            z, x, y = (int(v) for v in seg[2:5])
+            if z != 14 or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
+                raise ApiError(400, "BAD_TILE")
+            data = overture.tile(z, x, y)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.mapbox-vector-tile")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400, s-maxage=2592000")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if seg[0] == "qr":
             return self.send_bytes(qr.svg(qs.get("d", "CompostIQ")[:200], int(qs.get("s", 6))).encode(), "image/svg+xml")
         if seg[0] == "translate" and m == "POST":

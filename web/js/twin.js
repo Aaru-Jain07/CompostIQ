@@ -150,8 +150,9 @@ async function overtureBuildings(lat, lon, ms = 20000) {
     const toLocal = (X, Y) => { const lo = X / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) / D2R; return [Math.round((lo - lon) * kx * 10) / 10, Math.round(-(la - lat) * mPerLat * 10) / 10]; };
     const out = [], jobs = [];
     for (let X = xs[0]; X <= xs[1]; X++) for (let Y = ys[0]; Y <= ys[1]; Y++) jobs.push((async () => {
-      const t = await pmTile(z, X, Y); if (!t) return;
-      const L = readPbf(t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength)).building; if (!L) return;
+      // through our server (CDN-cached), which reads Overture's PMTiles archive; direct range reads from India are too slow
+      const r = await fetch(`/api/public/ovtile/${z}/${X}/${Y}`); if (!r.ok) return; const buf = await r.arrayBuffer(); if (!buf.byteLength) return;
+      const L = readPbf(buf).building; if (!L) return;
       L.feats.forEach((f, k) => { if (f.type !== 3) return; const pr = {}; for (let i = 0; i < f.tags.length; i += 2) pr[L.keys[f.tags[i]]] = L.vals[f.tags[i + 1]];
         if (/openstreetmap/i.test(pr['@geometry_source'] || '') || pr.is_underground) return;      // OSM ones are already drawn
         for (const r of rings(f.geom)) {
