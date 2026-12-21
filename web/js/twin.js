@@ -653,9 +653,9 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
         // between streets: climb out into the haze, swap to the next street at the top, drop in
         const u = local / glide;
         if (u < .5 || !stops[i].scene) { if (stops[prevI].scene) setStop(prevI); const S = stops[prevI].scene, A = view(prevI, 1), up = sstep(Math.min(1, u * 2));
-          camNow = { e: [A.e[0], lerp(A.e[1], 700, up), A.e[2]], t: [lerp(A.t[0], 0, up), lerp(A.t[1], 0, up), lerp(A.t[2], 0, up)] }; fog = lerp(.0016, .014, up); }
+          camNow = { e: [A.e[0], lerp(A.e[1], 700, up), A.e[2]], t: [lerp(A.t[0], 0, up), lerp(A.t[1], 0, up), lerp(A.t[2], 0, up)] }; fog = lerp(.0016, .0075, up * up * up); }
         else { stops[i].locked = true; setStop(i); const S = stops[i].scene, A = aerial(S, i), dn = sstep((u - .5) * 2);
-          camNow = { e: [A.e[0], lerp(700, A.e[1], dn), A.e[2]], t: A.t }; fog = lerp(.014, .0016, dn); }
+          camNow = { e: [A.e[0], lerp(700, A.e[1], dn), A.e[2]], t: A.t }; fog = lerp(.0075, .0016, 1 - (1 - dn) ** 3); }
       } else {
         stops[i].locked = true;
         if (!stops[i].scene) return;            // still loading: hold the last frame

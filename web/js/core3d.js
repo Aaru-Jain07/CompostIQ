@@ -154,7 +154,7 @@ export function createCore(canvas, { labels = {}, onPeel, controlled = false } =
   };
   // camera + interaction
   const box = canvas.parentElement;
-  const size = () => { const r = box.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio || 1, 1.5); canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr); };
+  const size = () => { const r = box.getBoundingClientRect(); const dpr = Math.min(devicePixelRatio || 1, 1); canvas.width = Math.max(2, r.width * dpr); canvas.height = Math.max(2, r.height * dpr); };
   size(); addEventListener('resize', size);
   if (!controlled) box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; state.ty = -0.5 + x * 1.1; state.tp = 0.18 + y * 0.5; state.hover = 1; }, { passive: true });
   if (!controlled) { box.addEventListener('pointerleave', () => { state.hover = 0; state.ty = -0.5; state.tp = 0.18; }); box.addEventListener('click', () => peel(14)); }

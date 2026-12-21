@@ -51,6 +51,6 @@ export function initJourney() {
   }
   let on = false, raf = 0;
   const loop = () => { frame(); raf = on ? requestAnimationFrame(loop) : 0; };
-  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on && !raf) raf = requestAnimationFrame(loop); }, { rootMargin: '200px 0px' }).observe(root);
+  new IntersectionObserver(es => { on = es[0].isIntersecting; if (on && !raf) raf = requestAnimationFrame(loop); }, { rootMargin: '0px' }).observe(root);
   frame();
 }
