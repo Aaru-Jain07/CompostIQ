@@ -142,37 +142,12 @@ async function pmTile(z, x, y) {
   }
   return null;
 }
-async function overtureBuildings(lat, lon, ms = 20000) {
-  const work = (async () => {
-    const z = 14, n = 2 ** z, kx = mPerLon(lat), R = RADIUS + 60;
-    const tx = lo => (lo + 180) / 360 * n, ty = la => (1 - Math.log(Math.tan(la * D2R) + 1 / Math.cos(la * D2R)) / Math.PI) / 2 * n;
-    const dLon = R / kx, dLat = R / mPerLat, xs = [Math.floor(tx(lon - dLon)), Math.floor(tx(lon + dLon))], ys = [Math.floor(ty(lat + dLat)), Math.floor(ty(lat - dLat))];
-    const toLocal = (X, Y) => { const lo = X / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) / D2R; return [Math.round((lo - lon) * kx * 10) / 10, Math.round(-(la - lat) * mPerLat * 10) / 10]; };
-    const out = [], jobs = [];
-    for (let X = xs[0]; X <= xs[1]; X++) for (let Y = ys[0]; Y <= ys[1]; Y++) jobs.push((async () => {
-      // through our server (CDN-cached), which reads Overture's PMTiles archive; direct range reads from India are too slow
-      const r = await fetch(`/api/public/ovtile/${z}/${X}/${Y}`); if (!r.ok) return; const buf = await r.arrayBuffer(); if (!buf.byteLength) return;
-      const L = readPbf(buf).building; if (!L) return;
-      L.feats.forEach((f, k) => { if (f.type !== 3) return; const pr = {}; for (let i = 0; i < f.tags.length; i += 2) pr[L.keys[f.tags[i]]] = L.vals[f.tags[i + 1]];
-        if (/openstreetmap/i.test(pr['@geometry_source'] || '') || pr.is_underground) return;      // OSM ones are already drawn
-        for (const r of rings(f.geom)) {
-          let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
-          if (a <= 0 || r.length < 4) continue;
-          let cx = 0, cy = 0; r.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= r.length; cy /= r.length;
-          if (cx < 0 || cy < 0 || cx > L.extent || cy > L.extent) continue;
-          const p = r.map(q => toLocal(X + q[0] / L.extent, Y + q[1] / L.extent)); if (Math.hypot(p[0][0], p[0][1]) > RADIUS + 40) continue;
-          const id = X * 7e5 + Y * 3e3 + k + cx * .01;
-          // ML footprints carry no height: Mumbai's mix of 1-3 storey chawls/slum roofs and mid-rise blocks, by footprint size
-          let area = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) area += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); area = Math.abs(area / 2);
-          const fl = pr.num_floors || (area < 60 ? 1 + Math.floor(hash(id) * 2) : area < 250 ? 2 + Math.floor(hash(id) * 3) : 4 + Math.floor(hash(id) * 6));
-          out.push({ id, h: pr.height || fl * 3.2, p, ml: 1 });
-        }
-      });
-    })().catch(() => {}));
-    await Promise.all(jobs);
-    return out;
-  })();
-  return Promise.race([work, new Promise(r => setTimeout(() => r(null), ms))]);
+async function overtureBuildings(lat, lon, ms = 25000) {
+  // our server reads Overture's archive, keeps only the ML-traced footprints near the spot and sends them compact (CDN-cached)
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(`/api/public/ovbuild?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: ctl.signal }); if (!r.ok) return null;
+    return (await r.json()).buildings.map((b, k) => ({ ...b, id: k * 7.31 + lat * 1e3, ml: 1 })); }
+  catch (e) { return null; } finally { clearTimeout(to); }
 }
 async function overpass(lat, lon, ms = 9000) {
   const a = `(around:${RADIUS + 120},${lat.toFixed(5)},${lon.toFixed(5)})`;

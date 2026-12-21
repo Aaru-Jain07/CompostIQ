@@ -835,6 +835,26 @@ class Handler(BaseHTTPRequestHandler):
                                    "llm": integrations.llm_status(), "email": integrations.email_status(), "mqtt": mqtt.STATUS, "demo_users": demo_users,
                                    "public_url": C.PUBLIC_URL, "photoreal3d": bool(C.GOOGLE_MAPS_API_KEY),
                                    "demo_buyer_link": ("/b/" + (get_setting("demo_buyer_tokens", {}) or {}).get("B01", "")) if C.DEMO_MODE and get_setting("demo_buyer_tokens") else None})
+        if seg[0] == "public" and len(seg) == 2 and seg[1] == "ovbuild":     # one ad stop's ML-traced buildings, compact JSON, CDN-cached
+            from . import overture
+            lat, lon = round(float(qs.get("lat", "x")), 4), round(float(qs.get("lon", "x")), 4)
+            if not (18.8 < lat < 19.4 and 72.7 < lon < 73.1):
+                raise ApiError(400, "MUMBAI_ONLY")
+            body = json.dumps({"buildings": overture.stop_buildings(lat, lon)}, separators=(",", ":")).encode()
+            gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+            if gz:
+                import gzip as _gz
+                body = _gz.compress(body, 6)
+            self.send_response(200)
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=86400, s-maxage=2592000")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if seg[0] == "public" and len(seg) == 5 and seg[1] == "ovtile":             # Overture buildings tile (see server/overture.py), CDN-cached for 30 days
             from . import overture
             z, x, y = (int(v) for v in seg[2:5])
