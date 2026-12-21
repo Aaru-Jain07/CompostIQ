@@ -29,7 +29,6 @@ export function gevStyle({ buildings = true, roads = true } = {}) {
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#020604' } },
-      { id: 'satlo', type: 'raster', source: 'satlo', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': dim ? .78 : .92, 'raster-saturation': dim ? -.2 : -.1 } },
       { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': -.55, 'raster-brightness-max': .62, 'raster-contrast': .18, 'raster-hue-rotate': 18, 'raster-fade-duration': 250 } },
       ...(roads ? [{ id: 'roads', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 9,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'rail']]],
@@ -88,11 +87,12 @@ export function satelliteCityStyle({ dim = false, labels = true, roads = true } 
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1c2a22' } },
+      { id: 'satlo', type: 'raster', source: 'satlo', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': dim ? .78 : .92, 'raster-saturation': dim ? -.2 : -.1 } },
       { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': dim ? .78 : .92, 'raster-saturation': dim ? -.2 : -.1, 'raster-contrast': dim ? .1 : 0 } },
       { id: 'bld', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14,
         paint: { 'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, '#cfc8bb', 60, '#e9e4da', 150, '#f6f3ee'],
           'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, ['coalesce', ['get', 'render_height'], 8]],
-          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .88 } },
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .9, 'fill-extrusion-vertical-gradient': true } },
       ...(labels && roads ? [{ id: 'roadnames', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 14,
         filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]],
         layout: { 'symbol-placement': 'line', 'text-field': name, 'text-font': ['Noto Sans Regular'], 'text-size': 11 },

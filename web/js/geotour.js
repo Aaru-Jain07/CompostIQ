@@ -10,9 +10,10 @@
 import { el } from './core.js';
 import { makeMap, flight, lerpCam, ease, satelliteCityStyle, warmMumbai } from './geo3d.js';
 import { attachLive } from './livemap.js';
+import { addTraffic } from './traffic.js';
 import { loadInto } from './photos.js';
 
-const ORBIT = { center: [72.855, 19.03], zoom: 10.7, pitch: 38, bearing: -18 };
+const ORBIT = { center: [72.87, 19.07], zoom: 10.45, pitch: 48, bearing: -24 };     // the whole city: Colaba to Borivali, the harbour and the creek
 const FINAL = { center: [72.86, 19.02], zoom: 11.4, pitch: 52, bearing: -30 };
 const SAT = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
 function tileXY(lon, lat, z) { const n = 2 ** z, x = Math.floor((lon + 180) / 360 * n), r = lat * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); return [x, y]; }
@@ -35,6 +36,9 @@ export async function geoStage(root, shots, budget = 4000) {
   // the city is live during the ad too: every unit's real reading, deposits as ripples, rain radar, weather and the IST clock
   const hudBox = el('div', { class: 'lv-adhud' }); box.appendChild(hudBox);
   const live = attachLive(map, { hud: hudBox, compact: true, labels: true });
+  // the streets under each stop come alive: cars, BEST buses, kaali-peeli taxis, autos and people on the real road network
+  const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(max-width:700px)').matches;
+  const traffic = addTraffic(map, lowEnd ? { cars: 140, people: 160 } : { cars: 260, people: 340 });
   // the focus point sits at ~68% of the screen height so each photo stands up into the sky above its pin
   const pad = () => { try { map.setPadding({ top: Math.round((box.clientHeight || innerHeight) * .36), bottom: 0, left: 0, right: 0 }); } catch (e) {} };
   pad();
@@ -74,7 +78,7 @@ export async function geoStage(root, shots, budget = 4000) {
     kind: 'geo',
     map,
     first: loadImg(0),
-    destroy() { live.stop(); try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
+    destroy() { live.stop(); traffic.stop(); try { map.remove(); } catch (e) {} box.remove(); cards.forEach(c => c.node.remove()); },
     watch,
     layout() { map.resize(); pad(); },
     sample(i, local, glide, loop) {
