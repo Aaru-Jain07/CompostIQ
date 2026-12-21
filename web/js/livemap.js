@@ -99,8 +99,9 @@ export function attachLive(map, o = {}) {
       map.addLayer({ id: 'lv-routes-glow', type: 'line', source: 'lv-routes', paint: { 'line-color': '#D4FF5A', 'line-width': 6, 'line-opacity': .14, 'line-blur': 4 } });
       map.addLayer({ id: 'lv-routes', type: 'line', source: 'lv-routes', paint: { 'line-color': '#D4FF5A', 'line-width': 1.6, 'line-opacity': .8, 'line-dasharray': [2, 1.6] } });
     } catch (e) {}
-    let lastT = 0;
-    const move = now => { if (live.stopped) return; if (now - lastT > 33) { lastT = now;
+    let lastT = 0, onScreen = true;
+    try { new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }, { threshold: 0 }).observe(map.getContainer()); } catch (e) {}
+    const move = now => { if (live.stopped) return; if (onScreen && !document.hidden && now - lastT > 40) { lastT = now;
         for (const v of live.vans) { const p = ((now / 1000 / v.period) + v.phase) % 1, u = p < .5 ? p * 2 : 2 - p * 2;   // out to the buyer and back
           v.mk.setLngLat(along(v.coords, v.cum, u * u * (3 - 2 * u))); } }
       live.raf = requestAnimationFrame(move); };

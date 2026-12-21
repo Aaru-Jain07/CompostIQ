@@ -65,7 +65,7 @@ export function initBg3d({ anchors, hide = [] }) {
   const cv = document.createElement('canvas'); cv.className = 'bg3d'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
   const gl = cv.getContext('webgl', { antialias: false, alpha: true, premultipliedAlpha: false, powerPreference: 'low-power' });
   if (!gl) { cv.remove(); return null; }
-  const mobile = matchMedia('(max-width:900px)').matches, N = mobile ? 6000 : (navigator.hardwareConcurrency || 4) <= 4 ? 9000 : 14000;
+  const mobile = matchMedia('(max-width:900px)').matches, N = mobile ? 4000 : (navigator.hardwareConcurrency || 4) <= 4 ? 6000 : 9000;
   const prog = (() => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p); return p; })();
   gl.useProgram(prog);
   ORDER.forEach((name, i) => { const R = rng(1000 + i * 77), pts = SH[name](N, R), arr = new Float32Array(N * 3); pts.forEach((p, k) => arr.set(p, k * 3));
@@ -75,7 +75,7 @@ export function initBg3d({ anchors, hide = [] }) {
   const uA = U('wA'), uB = U('wB'), uM = U('M'), uT = U('T'), uPx = U('px'), uMo = U('mouse'), uAsp = U('asp'), uAl = U('alpha');
   gl.uniform3fv(U('cA'), new Float32Array(COLS.slice(0, 4).flat())); gl.uniform3fv(U('cB'), new Float32Array(COLS.slice(4).flat()));
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.clearColor(0, 0, 0, 0);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(devicePixelRatio || 1, 1) * .8;   // soft glowing points don't need full resolution
   const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; gl.viewport(0, 0, cv.width, cv.height); };
   size(); addEventListener('resize', size);
   const mouse = [9, 9], tm = [9, 9];
@@ -91,12 +91,16 @@ export function initBg3d({ anchors, hide = [] }) {
     const w = new Float32Array(8); w[ORDER.indexOf(anchors[i].shape)] += 1 - u; if (i < cs.length - 1) w[ORDER.indexOf(anchors[i + 1].shape)] += u; return w;
   }
   function hiddenAmt() { let h = 0; for (const n of hide) { const r = n.getBoundingClientRect(); const ov = Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / innerHeight; h = Math.max(h, ov); } return h; }
+  let lastF = 0, op = -1, idle = false;
+  const setOp = o => { if (o !== op) { op = o; cv.style.opacity = o; } };
   function frame(now) {
     raf = 0;
+    if (now - lastF < 32) { schedule(); return; }       // 30 fps is plenty for a slow background drift
+    lastF = now;
     const target = 1 - Math.min(1, hiddenAmt() * 1.4);
-    vis += (target - vis) * .08;
-    if (vis < .01 && target < .01) { gl.clear(gl.COLOR_BUFFER_BIT); cv.style.opacity = 0; schedule(); return; }
-    cv.style.opacity = 1;
+    vis += (target - vis) * .14;
+    if (vis < .01 && target < .01) { if (!idle) { gl.clear(gl.COLOR_BUFFER_BIT); setOp(0); idle = true; } return; }   // hidden: stop until the next scroll
+    idle = false; setOp(1);
     const T = RM ? 0 : (now - t0) / 1000, w = weights();
     const scroll = scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight);
     yaw += ((RM ? 0 : T * .06) + scroll * 5.2 - yaw) * .06; sp += (scroll - sp) * .1;

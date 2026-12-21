@@ -36,6 +36,76 @@ function compact(osm, lat0, lon0) {           // Overpass JSON -> local metres (
   }
   return out;
 }
+// ---- OpenFreeMap vector tiles (OpenStreetMap, served from a fast CDN with CORS): the primary live source ----
+function readPbf(buf) {           // a minimal protobuf reader for Mapbox Vector Tiles
+  const u8 = new Uint8Array(buf); let pos = 0;
+  const varint = () => { let r = 0, s = 0, b; do { b = u8[pos++]; r += (b & 0x7f) * 2 ** s; s += 7; } while (b & 0x80); return r; };
+  const skip = w => { if (w === 0) varint(); else if (w === 1) pos += 8; else if (w === 2) pos += varint(); else if (w === 5) pos += 4; };
+  const msg = (end, fn) => { while (pos < end) { const t = varint(), f = Math.floor(t / 8), w = t & 7; fn(f, w); } };
+  const str = () => { const l = varint(), v = new TextDecoder().decode(u8.subarray(pos, pos + l)); pos += l; return v; };
+  const packed = () => { const l = varint(), e = pos + l, o = []; while (pos < e) o.push(varint()); return o; };
+  const layers = {};
+  msg(u8.length, (f, w) => {
+    if (f !== 3) return skip(w);
+    const end = pos + varint() ; const L = { name: '', keys: [], vals: [], feats: [], extent: 4096 };
+    // read twice-safe: features reference keys/values that may come after them, so collect raw then resolve
+    msg(end, (g, w2) => {
+      if (g === 1) L.name = str();
+      else if (g === 3) L.keys.push(str());
+      else if (g === 4) { const e2 = pos + varint(); let v = null; msg(e2, (h, w3) => { if (h === 1) v = str(); else if (h === 2) { v = new DataView(buf, pos, 4).getFloat32(0, true); pos += 4; } else if (h === 3) { v = new DataView(buf, pos, 8).getFloat64(0, true); pos += 8; } else if (h === 4 || h === 5) v = varint(); else if (h === 6) { const z = varint(); v = z % 2 ? -(z + 1) / 2 : z / 2; } else if (h === 7) v = !!varint(); else skip(w3); }); L.vals.push(v); }
+      else if (g === 5) L.extent = varint();
+      else if (g === 2) { const e2 = pos + varint(); const F = { tags: [], type: 0, geom: [] }; msg(e2, (h, w3) => { if (h === 2) F.tags = packed(); else if (h === 3) F.type = varint(); else if (h === 4) F.geom = packed(); else skip(w3); }); L.feats.push(F); }
+      else skip(w2);
+    });
+    layers[L.name] = L;
+  });
+  return layers;
+}
+function rings(geom) {           // decode MVT geometry commands into rings / lines in tile units
+  const out = []; let x = 0, y = 0, cur = null;
+  for (let i = 0; i < geom.length;) {
+    const c = geom[i++], id = c & 7, n = c >> 3;
+    if (id === 7) { if (cur && cur.length) cur.push(cur[0]); continue; }
+    for (let k = 0; k < n; k++) { const dx = geom[i++], dy = geom[i++]; x += dx % 2 ? -(dx + 1) / 2 : dx / 2; y += dy % 2 ? -(dy + 1) / 2 : dy / 2;
+      if (id === 1) { cur = [[x, y]]; out.push(cur); } else cur.push([x, y]); }
+  }
+  return out;
+}
+let tileUrl = null;
+const OMT_ROAD = { motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary', minor: 'residential', service: 'service', path: 'footway' };
+async function vectorTiles(lat, lon, ms = 6000) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  try {
+    if (!tileUrl) tileUrl = (await (await fetch('https://tiles.openfreemap.org/planet', { signal: ctl.signal })).json()).tiles[0];
+    const z = 14, n = 2 ** z, kx = mPerLon(lat), R = RADIUS + 120;
+    const tx = lo => (lo + 180) / 360 * n, ty = la => (1 - Math.log(Math.tan(la * D2R) + 1 / Math.cos(la * D2R)) / Math.PI) / 2 * n;
+    const dLon = R / kx, dLat = R / mPerLat, xs = [Math.floor(tx(lon - dLon)), Math.floor(tx(lon + dLon))], ys = [Math.floor(ty(lat + dLat)), Math.floor(ty(lat - dLat))];
+    const out = { origin: { lat, lon }, roads: [], buildings: [], points: [] };
+    const toLocal = (X, Y) => { const lo = X / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) / D2R; return [Math.round((lo - lon) * kx * 10) / 10, Math.round(-(la - lat) * mPerLat * 10) / 10]; };
+    const jobs = [];
+    for (let X = xs[0]; X <= xs[1]; X++) for (let Y = ys[0]; Y <= ys[1]; Y++) jobs.push((async () => {
+      const buf = await (await fetch(tileUrl.replace('{z}', z).replace('{x}', X).replace('{y}', Y), { signal: ctl.signal })).arrayBuffer();
+      const L = readPbf(buf);
+      const props = (lay, f) => { const o = {}; for (let i = 0; i < f.tags.length; i += 2) o[lay.keys[f.tags[i]]] = lay.vals[f.tags[i + 1]]; return o; };
+      const b = L.building; if (b) b.feats.forEach((f, k) => { if (f.type !== 3) return; const pr = props(b, f);
+        for (const r of rings(f.geom)) {
+          let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
+          if (a >= 0 || r.length < 4) continue;                                   // outer rings only (holes skipped)
+          let cx = 0, cy = 0; r.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= r.length; cy /= r.length;
+          if (cx < 0 || cy < 0 || cx > b.extent || cy > b.extent) continue;       // each building once, from the tile that owns it
+          const p = r.map(q => toLocal(X + q[0] / b.extent, Y + q[1] / b.extent)), id = X * 1e6 + Y * 1e3 + k + cx;
+          const h = pr.render_height > 5.5 ? pr.render_height : 6 + Math.floor(hash(id) * 7) * 3.2;   // 5 m = height unknown in OSM
+          out.buildings.push({ id, h, p });
+        } });
+      const t = L.transportation; if (t) t.feats.forEach(f => { if (f.type !== 2) return; const pr = props(t, f), k = OMT_ROAD[pr.class];
+        if (!k || pr.brunnel === 'tunnel') return;
+        for (const r of rings(f.geom)) { const keep = r.filter(q => q[0] > -64 && q[1] > -64 && q[0] < t.extent + 64 && q[1] < t.extent + 64); if (keep.length > 1) out.roads.push({ k, l: 0, o: pr.oneway === 1 ? 1 : 0, p: keep.map(q => toLocal(X + q[0] / t.extent, Y + q[1] / t.extent)) }); } });
+      const poi = L.poi; if (poi) poi.feats.forEach(f => { const pr = props(poi, f); if (pr.subclass === 'bus_stop' && f.type === 1) for (const r of rings(f.geom)) out.points.push({ k: 'bus_stop', p: toLocal(X + r[0][0] / poi.extent, Y + r[0][1] / poi.extent) }); });
+    })());
+    await Promise.all(jobs);
+    return out.buildings.length + out.roads.length > 10 ? out : null;
+  } catch (e) { return null; } finally { clearTimeout(to); }
+}
 async function overpass(lat, lon, ms = 9000) {
   const a = `(around:${RADIUS + 120},${lat.toFixed(5)},${lon.toFixed(5)})`;
   const q = `[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|footway|pedestrian)$"]${a};way["building"]${a};node["highway"~"^(crossing|traffic_signals|bus_stop)$"]${a};node["natural"="tree"]${a};);out body geom;`;
@@ -64,7 +134,9 @@ async function streetData(slug, spot, place) {
   let baked = null;
   try { const r = await fetch(`/data/streets/${slug}.json`); if (r.ok) baked = await r.json(); } catch (e) {}
   if (baked && dist(baked.origin, spot) < 260) return reorigin(baked, spot.lat, spot.lon);
-  const live = await overpass(spot.lat, spot.lon);
+  const vt = await vectorTiles(spot.lat, spot.lon);
+  if (vt) return vt;
+  const live = await overpass(spot.lat, spot.lon, 6000);
   if (live && live.elements && live.elements.length > 20) return compact(live, spot.lat, spot.lon);
   if (baked) return { ...reorigin(baked, baked.origin.lat, baked.origin.lon), moved: true };   // couldn't reach live data: the baked place
   return null;
@@ -326,7 +398,7 @@ function treeMesh() {                  // trunk + a lumpy layered crown (rain tr
 // ---------------- traffic + people on the real network ----------------
 function chains(d) {                    // join OSM ways that meet end to end into long drivable runs
   const ways = d.roads.filter(r => DRIVE[r.k] && r.p.length > 1).map(r => ({ ...r, used: false }));
-  const key = q => Math.round(q[0]) + ',' + Math.round(q[1]), ends = new Map();
+  const key = q => Math.round(q[0] / 3) + ',' + Math.round(q[1] / 3), ends = new Map();
   ways.forEach(w => { for (const q of [w.p[0], w.p[w.p.length - 1]]) { const k = key(q); if (!ends.has(k)) ends.set(k, []); ends.get(k).push(w); } });
   const dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]), angd = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
   const out = [];
