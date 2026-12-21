@@ -106,6 +106,73 @@ async function vectorTiles(lat, lon, ms = 6000) {
     return out.buildings.length + out.roads.length > 10 ? out : null;
   } catch (e) { return null; } finally { clearTimeout(to); }
 }
+// ---- Overture Maps buildings (OpenStreetMap + Microsoft and Google ML footprints traced from satellite imagery):
+// fills in the blocks OpenStreetMap hasn't mapped yet. Read straight from Overture's public PMTiles archive (HTTP range requests).
+const PMT = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles';
+const pmRange = async (o, l) => new Uint8Array(await (await fetch(PMT, { headers: { Range: `bytes=${o}-${o + l - 1}` } })).arrayBuffer());
+const gunzip = async u => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+let pmHead = null; const pmDirs = new Map();
+function pmDir(u8) {
+  let pos = 0; const v = () => { let r = 0, s = 0, b; do { b = u8[pos++]; r += (b & 0x7f) * 2 ** s; s += 7; } while (b & 0x80); return r; };
+  const n = v(), E = []; let id = 0; for (let i = 0; i < n; i++) { id += v(); E.push({ id }); }
+  for (const e of E) e.run = v(); for (const e of E) e.len = v();
+  for (let i = 0; i < n; i++) { const x = v(); E[i].off = x === 0 && i > 0 ? E[i - 1].off + E[i - 1].len : x - 1; }
+  return E;
+}
+function zxyId(z, x, y) {
+  let acc = (4 ** z - 1) / 3, d = 0, s = 2 ** (z - 1); const xy = [x, y];
+  while (s >= 1) { const rx = (xy[0] & s) > 0 ? 1 : 0, ry = (xy[1] & s) > 0 ? 1 : 0; d += s * s * ((3 * rx) ^ ry);
+    if (ry === 0) { if (rx === 1) { xy[0] = s - 1 - xy[0]; xy[1] = s - 1 - xy[1]; } const t = xy[0]; xy[0] = xy[1]; xy[1] = t; }
+    if (s === 1) break; s /= 2; }
+  return acc + d;
+}
+async function pmTile(z, x, y) {
+  if (!pmHead) pmHead = (async () => { const h = await pmRange(0, 127), dv = new DataView(h.buffer), U = o => Number(dv.getBigUint64(o, true));
+    return { root: [U(8), U(16)], leaf: U(40), data: U(56) }; })();
+  const H = await pmHead, id = zxyId(z, x, y);
+  const dirAt = (o, l) => { const k = o + ':' + l; if (!pmDirs.has(k)) pmDirs.set(k, pmRange(o, l).then(gunzip).then(pmDir)); return pmDirs.get(k); };
+  let o = H.root[0], l = H.root[1];
+  for (let depth = 0; depth < 4; depth++) {
+    const E = await dirAt(o, l); let lo = 0, hi = E.length - 1, e = null;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (E[m].id <= id) { e = E[m]; lo = m + 1; } else hi = m - 1; }
+    if (!e) return null;
+    if (e.run === 0) { o = H.leaf + e.off; l = e.len; continue; }
+    if (id - e.id >= e.run) return null;
+    return gunzip(await pmRange(H.data + e.off, e.len));
+  }
+  return null;
+}
+async function overtureBuildings(lat, lon, ms = 20000) {
+  const work = (async () => {
+    const z = 14, n = 2 ** z, kx = mPerLon(lat), R = RADIUS + 60;
+    const tx = lo => (lo + 180) / 360 * n, ty = la => (1 - Math.log(Math.tan(la * D2R) + 1 / Math.cos(la * D2R)) / Math.PI) / 2 * n;
+    const dLon = R / kx, dLat = R / mPerLat, xs = [Math.floor(tx(lon - dLon)), Math.floor(tx(lon + dLon))], ys = [Math.floor(ty(lat + dLat)), Math.floor(ty(lat - dLat))];
+    const toLocal = (X, Y) => { const lo = X / n * 360 - 180, la = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) / D2R; return [Math.round((lo - lon) * kx * 10) / 10, Math.round(-(la - lat) * mPerLat * 10) / 10]; };
+    const out = [], jobs = [];
+    for (let X = xs[0]; X <= xs[1]; X++) for (let Y = ys[0]; Y <= ys[1]; Y++) jobs.push((async () => {
+      const t = await pmTile(z, X, Y); if (!t) return;
+      const L = readPbf(t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength)).building; if (!L) return;
+      L.feats.forEach((f, k) => { if (f.type !== 3) return; const pr = {}; for (let i = 0; i < f.tags.length; i += 2) pr[L.keys[f.tags[i]]] = L.vals[f.tags[i + 1]];
+        if (/openstreetmap/i.test(pr['@geometry_source'] || '') || pr.is_underground) return;      // OSM ones are already drawn
+        for (const r of rings(f.geom)) {
+          let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
+          if (a <= 0 || r.length < 4) continue;
+          let cx = 0, cy = 0; r.forEach(q => { cx += q[0]; cy += q[1]; }); cx /= r.length; cy /= r.length;
+          if (cx < 0 || cy < 0 || cx > L.extent || cy > L.extent) continue;
+          const p = r.map(q => toLocal(X + q[0] / L.extent, Y + q[1] / L.extent)); if (Math.hypot(p[0][0], p[0][1]) > RADIUS + 40) continue;
+          const id = X * 7e5 + Y * 3e3 + k + cx * .01;
+          // ML footprints carry no height: Mumbai's mix of 1-3 storey chawls/slum roofs and mid-rise blocks, by footprint size
+          let area = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) area += (p[j][0] - p[i][0]) * (p[j][1] + p[i][1]); area = Math.abs(area / 2);
+          const fl = pr.num_floors || (area < 60 ? 1 + Math.floor(hash(id) * 2) : area < 250 ? 2 + Math.floor(hash(id) * 3) : 4 + Math.floor(hash(id) * 6));
+          out.push({ id, h: pr.height || fl * 3.2, p, ml: 1 });
+        }
+      });
+    })().catch(() => {}));
+    await Promise.all(jobs);
+    return out;
+  })();
+  return Promise.race([work, new Promise(r => setTimeout(() => r(null), ms))]);
+}
 async function overpass(lat, lon, ms = 9000) {
   const a = `(around:${RADIUS + 120},${lat.toFixed(5)},${lon.toFixed(5)})`;
   const q = `[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|footway|pedestrian)$"]${a};way["building"]${a};node["highway"~"^(crossing|traffic_signals|bus_stop)$"]${a};node["natural"="tree"]${a};);out body geom;`;
@@ -435,7 +502,7 @@ const KIND_MODELS = { car: ['car-white', 'car-silver', 'car-grey', 'car-red', 'c
 const V0 = { car: 11, taxi: 9.5, auto: 8, bus: 7.5 }, LEN = { car: 4.6, taxi: 4.4, auto: 3, bus: 12.5 };
 
 // ---------------- the stage ----------------
-export const _debug = { vectorTiles };
+export const _debug = { vectorTiles, overtureBuildings };
 export async function twinStage(root, shots, budget = 6000, { lowEnd = false } = {}) {
   if (!shots.length) return null;
   const canvas = el('canvas', { class: 'twin-c' });
@@ -474,6 +541,16 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
       this.roads = vao(gl, P.road, buildRoads(d), [['aP', 3], ['aU', 2], ['aK', 1]]);
       const E = 2600; this.far = vao(gl, P.ground, new Float32Array([-E, -.06, -E, -1, -1, E, -.06, -E, -1, -1, E, -.06, E, -1, -1, -E, -.06, -E, -1, -1, E, -.06, E, -1, -1, -E, -.06, E, -1, -1]), [['aP', 3], ['aU', 2]]);
       this.groundTex(); this.chains = chains(d); this.populate();
+      this.extra = null; this.growX = 0;
+      overtureBuildings(d.origin.lat, d.origin.lon).then(bs => { if (this.dead || !bs || !bs.length) return;
+        // only footprints that don't overlap an OSM building (bbox test on a 20 m grid)
+        const grid = new Map(), cell = q => Math.floor(q[0] / 20) + ',' + Math.floor(q[1] / 20);
+        for (const b of d.buildings) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; b.p.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); });
+          for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) { const k = gx + ',' + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x0, z0, x1, z1]); } }
+        const fresh = bs.filter(b => { let cx = 0, cz = 0; b.p.forEach(q => { cx += q[0]; cz += q[1]; }); cx /= b.p.length; cz /= b.p.length;
+          return !(grid.get(cell([cx, cz])) || []).some(r => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3]); });
+        if (fresh.length) this.extra = vao(gl, P.mesh, buildStatic({ buildings: fresh, points: [] }, lowEnd), [['aP', 3], ['aN', 3], ['aC', 3], ['aS', 1]]);
+      });
       // where to stand: the drivable run closest to the spot, and its direction there
       let best = null; for (const R of this.chains) for (let k = 0; k < R.pts.length; k += 2) { const dd = Math.hypot(R.pts[k][0], R.pts[k][1]); if (!best || dd < best.d) best = { d: dd, R, s: R.cum[k] }; }
       this.anchor = best && best.d < 160 ? best : null;
@@ -559,7 +636,7 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
       for (const t of this.trees) put('tree', t[0], 0, t[1], t[3], t[2], 0, 0, t[4]);
       for (const n in kit) { const k = kit[n]; if (!k.n) continue; gl.bindBuffer(gl.ARRAY_BUFFER, k.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, k.data, 0, k.n * 8); }
     }
-    destroy() { this.dead = true; this.mesh.del(); this.roads.del(); this.ground.del(); this.far.del(); gl.deleteTexture(this.tex); }
+    destroy() { this.dead = true; this.mesh.del(); this.extra && this.extra.del(); this.roads.del(); this.ground.del(); this.far.del(); gl.deleteTexture(this.tex); }
   }
   const sceneFor = i => {
     const st = stops[i];
@@ -622,6 +699,7 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
     gl.uniform1f(P.ground.u.uHas, S.hasTex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.tex); gl.uniform1i(P.ground.u.uTex, 0); gl.bindVertexArray(S.ground.v); gl.drawArrays(gl.TRIANGLES, 0, 6);
     common(P.road); gl.bindVertexArray(S.roads.v); gl.drawArrays(gl.TRIANGLES, 0, S.roads.n);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); common(P.mesh); gl.uniform1f(P.mesh.u.uGrow, sstep(S.grow)); gl.bindVertexArray(S.mesh.v); gl.drawArrays(gl.TRIANGLES, 0, S.mesh.n);
+    if (S.extra) { S.growX = Math.min(1, S.growX + dt * .9); gl.uniform1f(P.mesh.u.uGrow, sstep(S.growX)); gl.bindVertexArray(S.extra.v); gl.drawArrays(gl.TRIANGLES, 0, S.extra.n); }
     common(P.inst);
     for (const n in kit) { const k = kit[n]; if (!k.n) continue; gl.uniform1f(P.inst.u.uWalk, n.startsWith('person') ? 1 : n === 'tree' ? 2 : 0); gl.bindVertexArray(k.v.v); gl.drawElementsInstanced(gl.TRIANGLES, k.v.n, gl.UNSIGNED_INT, 0, k.n); }
     gl.bindVertexArray(null);
