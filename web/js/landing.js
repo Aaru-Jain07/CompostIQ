@@ -28,12 +28,10 @@ document.body.classList.toggle('filming', filmOnce);
 const heroOn = () => { $('#heroCopy').classList.add('on'); $('#cue').classList.add('on'); $('#nav').classList.remove('hide'); $('#coreHero').classList.add('on'); document.body.classList.remove('filming'); try { core.pause(false); } catch (e) {} };
 const facts = [];
 statsP.then(s => { if (s) facts.push([fmt(s.processed_kg), t('ad_stat1')], [fmt(s.readings), t('ad_stat2')], [fmt(s.audit_blocks), t('ad_stat3')]); });
-createTour($('#home'), PHOTOS, {
-  film: filmOnce,
-  facts,
-  onFilmEnd: heroOn,
-});
-if (!filmOnce) setTimeout(heroOn, 300);
+// the intro is now the process itself, in 3D (process.js); the hero keeps the light photo loop behind the copy
+createTour($('#home'), PHOTOS, { film: false, facts });
+if (filmOnce) import('./process.js').then(m => m.playProcess({ facts, onDone: heroOn })).catch(() => heroOn());
+else setTimeout(heroOn, 300);
 const lb = s => s && $('#livebar').replaceChildren(el('span', { class: 'badge-live' + (s.demo ? ' demo' : ''), text: s.demo ? 'DEMO WORLD · LIVE' : 'LIVE' }),
   `${s.societies} societies · ${s.units} units (${s.real_units} real) · ${fmt(s.processed_kg)} kg processed · ${fmt(s.produced_kg)} kg compost · ${fmt(s.readings)} readings · ${fmt(s.audit_blocks)} audit blocks`);
 statsP.then(lb);

@@ -479,6 +479,7 @@ const V0 = { car: 11, taxi: 9.5, auto: 8, bus: 7.5 }, LEN = { car: 4.6, taxi: 4.
 
 // ---------------- the stage ----------------
 export const _debug = { vectorTiles, overtureBuildings };
+export { M, program, loadGlb, treeMesh };
 export async function twinStage(root, shots, budget = 6000, { lowEnd = false } = {}) {
   if (!shots.length) return null;
   const canvas = el('canvas', { class: 'twin-c' });
