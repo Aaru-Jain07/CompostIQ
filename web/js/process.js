@@ -213,7 +213,7 @@ export async function playProcess({ onDone, facts = [] } = {}) {
   size(); addEventListener('resize', size);
   const TOTAL = CH.length * BPC * BEAT, END = TOTAL + 3.2;
   let t0 = performance.now(), audioT0 = null, stopScore = null, cur = -1, done = false, raf = 0, last = t0;
-  const clock = now => audioT0 != null ? Math.max(0, Sound.now() - audioT0 - Sound.latency()) : (now - t0) / 1000;
+  const clock = now => { if (audioT0 != null) { const v = Sound.now() - audioT0 - (Sound.latency() || 0); if (isFinite(v)) return Math.max(0, v); } return Math.max(0, (now - t0) / 1000); };
   const startSound = () => { if (stopScore || done || !Sound.on) return; stopScore = scheduleAdScore({ shots: CH.length, beatsPerShot: BPC, arriveBeats: 3, statBeats: 0 }, clock(performance.now())); if (stopScore && stopScore.t0 != null) audioT0 = stopScore.t0; chip.classList.add('off'); };
   root.addEventListener('pointerdown', e => { if (e.target === skip) return; if (!Sound.on) Sound.set(true); startSound(); });
   if (navigator.userActivation && navigator.userActivation.hasBeenActive && Sound.on) startSound();
@@ -251,7 +251,7 @@ export async function playProcess({ onDone, facts = [] } = {}) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     const s = RM ? Math.floor(clock(now) / (BPC * BEAT)) * BPC * BEAT + BPC * BEAT * .6 : clock(now);
     if (s >= END) { finish(); return; }
-    const chap = Math.min(CH.length - 1, Math.floor(s / (BPC * BEAT))), lu = clamp(s / (BPC * BEAT) - chap, 0, 1), C = CH[chap];
+    const chap = clamp(Math.floor(s / (BPC * BEAT)) || 0, 0, CH.length - 1), lu = clamp(s / (BPC * BEAT) - chap, 0, 1), C = CH[chap];
     // camera: ease from the previous shot's end into this one in the first quarter, then a slow drift
     const prevEnd = chap ? camAt(chap - 1, 1) : camAt(0, 0), into = sstep(clamp(lu / .22, 0, 1)), drift = ease(clamp((lu - .1) / .9, 0, 1));
     const target = camAt(chap, drift);

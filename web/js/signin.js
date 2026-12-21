@@ -6,7 +6,9 @@ apply(); cursor(); magnetic();
 $('#langSlot').appendChild(langSelect()); Sound.bindButton($('#snd'));
 const next = new URLSearchParams(location.search).get('next') || '/app.html';
 // nothing blocks the form: session check + config run in parallel, and the command centre is prefetched while you type
-api('auth/me').then(m => { if (m.user) location.replace(next); }).catch(() => {});
+// already signed in? say so, but never jump into an account on its own: you choose
+api('auth/me').then(m => { if (!m.user) return; const w = $('#who'); if (!w) return;
+  w.replaceChildren(`Signed in as ${m.user.email || m.user.name}. `, el('a', { href: next, text: 'Continue →', style: { color: 'var(--neon)' } })); }).catch(() => {});
 let cfg = { providers: {} };
 const cfgP = api('config').then(c => (cfg = c)).catch(() => cfg);
 for (const [rel, href, as] of [['prefetch', '/app.html'], ['modulepreload', '/js/app.js'], ['modulepreload', '/js/core3d.js'], ['modulepreload', '/js/geo3d.js'], ['prefetch', '/css/app.css', 'style'], ['prefetch', '/css/cc.css', 'style'], ['prefetch', '/operator.html']]) {
@@ -131,14 +133,6 @@ $('#eye').addEventListener('click', () => { const p = $('#pw'); p.type = p.type 
 let mode = 'in';
 const show = id => { $$('.view').forEach(v => v.classList.toggle('on', v.id === id)); Sound.sfx('whoosh'); log('view: ' + id.slice(2)); };
 $$('[data-back]').forEach(b => b.addEventListener('click', () => show('v-main')));
-addEventListener('keydown', e => { if (e.key === 'Escape') { show('v-main'); $('#sheet').classList.remove('on'); } });
-$$('.tabs button').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.tab; $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $$('.up-only').forEach(n => n.hidden = mode !== 'up');
-  $('#go').dataset.i18n = mode === 'up' ? 'si_create' : 'si_signin'; $('#go').textContent = t($('#go').dataset.i18n); $('#pw').autocomplete = mode === 'up' ? 'new-password' : 'current-password';
-  Sound.sfx('click'); log('mode: ' + (mode === 'up' ? 'create account' : 'sign in'));
-}));
-$('#toForgot').addEventListener('click', () => { $('#femail').value = $('#email').value; show('v-forgot'); });
-$('#toPhone').addEventListener('click', () => show('v-phone'));
 
 function denied(msg) { $('#auth').classList.remove('shake'); void $('#auth').offsetWidth; $('#auth').classList.add('shake'); Sound.sfx('bad'); log('DENIED · ' + msg, true); }
 function enter(r) {
@@ -151,60 +145,18 @@ function enter(r) {
 $('#f-main').addEventListener('submit', async e => {
   e.preventDefault(); $('#err').textContent = '';
   const body = { email: $('#email').value.trim(), password: $('#pw').value };
-  if (!body.email || body.password.length < (mode === 'up' ? 8 : 1)) { $('#err').textContent = mode === 'up' ? 'Use a valid email and an 8+ character password.' : 'Enter your email and password.'; denied('incomplete form'); return; }
+  if (!body.email || !body.password) { $('#err').textContent = 'Enter your email and password.'; denied('incomplete form'); return; }
   log('verifying credentials…');
-  try { enter(mode === 'up' ? await api('auth/signup', { body: { ...body, name: $('#name').value.trim(), role: $('#role').value } }) : await api('auth/login', { body })); }
+  try { enter(await api('auth/login', { body })); }
   catch (err) { $('#err').textContent = err.message; denied(err.code || 'error'); }
 });
-$('#f-forgot').addEventListener('submit', async e => {
-  e.preventDefault(); $('#ferr').textContent = '';
-  try { const r = await api('auth/forgot', { body: { email: $('#femail').value.trim() } }); log('reset code requested'); $('#f-reset').hidden = false;
-    $('#fdemo').replaceChildren(el('p', { style: { color: 'var(--neon)', fontSize: '13px' }, text: r.message }), r.demo_code ? el('div', { class: 'democode', text: `DEMO CODE (email not configured): ${r.demo_code}` }) : null); }
-  catch (err) { $('#ferr').textContent = err.message; }
-});
-$('#f-reset').addEventListener('submit', async e => {
-  e.preventDefault();
-  try { await api('auth/reset', { body: { email: $('#femail').value.trim(), code: $('#fcode').value.trim(), password: $('#fpw').value } }); toast('Password updated — sign in'); log('password reset ✓'); show('v-main'); $('#email').value = $('#femail').value; }
-  catch (err) { $('#ferr').textContent = err.message; denied('bad code'); }
-});
-$('#f-phone').addEventListener('submit', async e => {
-  e.preventDefault(); $('#perr').textContent = '';
-  try { const r = await api('auth/phone/start', { body: { phone: $('#phone').value } }); log('OTP sent'); $('#f-otp').hidden = false;
-    $('#pdemo').replaceChildren(r.demo_code ? el('div', { class: 'democode', text: `DEMO CODE (SMS not configured): ${r.demo_code}` }) : el('p', { text: 'Code sent by SMS.' })); }
-  catch (err) { $('#perr').textContent = err.message; }
-});
-$('#f-otp').addEventListener('submit', async e => { e.preventDefault(); try { enter(await api('auth/phone/verify', { body: { phone: $('#phone').value, code: $('#otp').value.trim() } })); } catch (err) { $('#perr').textContent = err.message; denied('bad OTP'); } });
-
-// ---------- providers: real when keys exist, honest sheet otherwise ----------
-let P = {};
-cfgP.then(() => { P = { ...(cfg.oauth || {}), google: !!cfg.google_client_id }; initGoogle(); });
-function sheet(name) {
-  $('#shK').textContent = name.toUpperCase() + ' SIGN-IN'; $('#shH').textContent = 'Not configured on this server';
-  $('#shP').textContent = name === 'apple' ? 'Sign in with Apple needs a paid Apple developer key. Add it in production.' : `Add ${name === 'google' ? 'GOOGLE_CLIENT_ID' : name === 'github' ? 'GITHUB_CLIENT_ID + GITHUB_CLIENT_SECRET' : 'MICROSOFT_CLIENT_ID + MICROSOFT_CLIENT_SECRET'} to .env and restart.`;
-  $('#sheet').classList.add('on'); log(name + ' sign-in: not configured');
-}
-$('#shClose').addEventListener('click', () => $('#sheet').classList.remove('on'));
-$('#shDemo').addEventListener('click', () => { $('#sheet').classList.remove('on'); typeIn(DEMO[1]); });
-$$('.soc button').forEach(b => b.addEventListener('click', () => {
-  const p = b.dataset.p;
-  if (p === 'google' && P.google && window.google) { google.accounts.id.prompt(); return; }
-  if ((p === 'github' || p === 'microsoft') && P[p]) { location.href = `/api/auth/oauth/${p}/start`; return; }
-  sheet(p);
-}));
-function initGoogle() { if (!(P.google && cfg.google_client_id)) return;
-  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  s.onload = () => { google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: async r => { try { enter(await api('auth/google', { body: { credential: r.credential } })); } catch (e) { $('#err').textContent = e.message; } } });
-    google.accounts.id.renderButton($('#gsi'), { theme: 'filled_black', size: 'large', width: 340 }); };
-  document.head.appendChild(s);
-}
-
 // ---------- demo role cards: they TYPE themselves in (so judges see the real form work) ----------
 const DEMO = [['🏢', 'Society admin', 'society@compostiq.demo', 'Neelkanth Heights · approves listings, sees the whole society'], ['🧑‍🌾', 'Operator', 'operator@compostiq.demo', 'Sensors, stirring, intake, inspections · phone app'],
   ['✅', 'Second operator (checker)', 'operator2@compostiq.demo', 'Approves harvests the first operator inspected · maker-checker'], ['🌱', 'Compost buyer', 'buyer@compostiq.demo', 'Green Leaf Nursery · marketplace + own orders'],
   ['🛰️', 'Platform admin', 'admin@compostiq.demo', 'All six societies · fleet map · audit']];
 let typing = false;
 async function typeIn([, label, email]) {
-  if (typing) return; typing = true; show('v-main'); if (mode !== 'in') $('.tabs button[data-tab="in"]').click();
+  if (typing) return; typing = true;
   log(`demo login: ${label}`); $('#email').value = ''; $('#pw').value = '';
   const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
   for (const [inp, txt] of [[$('#email'), email], [$('#pw'), 'Compost@2026']]) {
@@ -215,4 +167,4 @@ async function typeIn([, label, email]) {
 }
 $('#demo').replaceChildren(...DEMO.map(d => el('button', { class: 'rc', type: 'button', onclick: e => { e.currentTarget.classList.add('typing'); typeIn(d); } },
   el('span', { class: 'av', text: d[0] }), el('div', {}, el('b', { text: d[1] }), el('span', { text: d[3] }), el('div', { class: 'k', style: { marginTop: '4px' }, text: d[2] })))));
-onLang(() => { $('#go').textContent = t($('#go').dataset.i18n || 'si_signin'); });
+onLang(() => { $('#go').textContent = t('si_signin'); });
