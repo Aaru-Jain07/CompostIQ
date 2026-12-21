@@ -7,7 +7,7 @@
 **AI-powered, IoT-enabled smart dustbin and decentralised organic waste-to-compost platform for housing societies.**
 *Peel to soil. Proven.*
 
-### [▶ Live prototype: compostiq-six.vercel.app](https://compostiq-six.vercel.app) · [🎬 3-minute demo video](https://compostiq-six.vercel.app/docs/demo.mp4)
+### [▶ Live prototype: compostiq-six.vercel.app](https://compostiq-six.vercel.app) · [🎬 4-minute demo video](https://compostiq-six.vercel.app/docs/demo.mp4)
 
 ![python](https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-7CFF6B?style=flat-square&labelColor=040604)
 ![install](https://img.shields.io/badge/install-none-D4FF5A?style=flat-square&labelColor=040604)
