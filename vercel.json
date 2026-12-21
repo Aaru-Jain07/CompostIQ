@@ -1,14 +1,25 @@
 {
+  "buildCommand": "mkdir -p web/docs web/firmware && cp docs/* web/docs/ && cp -r firmware/* web/firmware/",
+  "outputDirectory": "web",
   "functions": {
     "api/index.py": {
       "maxDuration": 30,
-      "includeFiles": "**"
+      "includeFiles": "{server,data,web}/**"
     }
   },
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
-    }
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/v1/(.*)", "destination": "/api/index" },
+    { "source": "/credits", "destination": "/api/index" },
+    { "source": "/p/(.*)", "destination": "/passport.html" },
+    { "source": "/b/(.*)", "destination": "/buyer.html" },
+    { "source": "/guide", "destination": "/guide.html" },
+    { "source": "/status", "destination": "/status.html" },
+    { "source": "/app", "destination": "/app.html" },
+    { "source": "/operator", "destination": "/operator.html" },
+    { "source": "/signin", "destination": "/signin.html" }
+  ],
+  "headers": [
+    { "source": "/(models|vendor|data/streets)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
   ]
 }

@@ -17,10 +17,9 @@ export const PHOTOS = [
   "pitch": 62,
   "bearing": -18,
   "geoq": [
-   "Dadar market",
-   "Dadar vegetable",
    "vegetable market",
-   "Dadar"
+   "vegetables",
+   "market"
   ],
   "near": [
    19.0176,
@@ -45,9 +44,9 @@ export const PHOTOS = [
   "pitch": 58,
   "bearing": 30,
   "geoq": [
-   "Kanjurmarg landfill",
-   "Kanjurmarg dumping",
-   "Kanjurmarg"
+   "landfill",
+   "dumping ground",
+   "garbage"
   ],
   "near": [
    19.1315,
@@ -72,9 +71,9 @@ export const PHOTOS = [
   "pitch": 60,
   "bearing": -40,
   "geoq": [
-   "Deonar dumping",
-   "Deonar landfill",
-   "Deonar"
+   "dumping ground",
+   "landfill",
+   "garbage"
   ],
   "near": [
    19.0665,
@@ -96,8 +95,7 @@ export const PHOTOS = [
   "geoq": [
    "garbage truck",
    "garbage",
-   "BMC truck",
-   "waste collection"
+   "waste"
   ],
   "near": [
    19.07,
@@ -128,9 +126,8 @@ export const PHOTOS = [
   "bearing": 12,
   "geoq": [
    "dustbin",
-   "waste bin",
    "garbage bin",
-   "Hiranandani Gardens"
+   "waste bin"
   ],
   "near": [
    19.1197,
@@ -150,9 +147,7 @@ export const PHOTOS = [
   "place": "Hiranandani Gardens · Powai",
   "city": "Mumbai",
   "geoq": [
-   "Hiranandani Gardens",
-   "Powai housing",
-   "Powai"
+   "Hiranandani"
   ],
   "near": [
    19.1197,
@@ -178,8 +173,7 @@ export const PHOTOS = [
   "city": "Mumbai",
   "geoq": [
    "compost",
-   "composting",
-   "organic waste"
+   "composting"
   ],
   "near": [
    19.07,
@@ -210,8 +204,7 @@ export const PHOTOS = [
   "bearing": 70,
   "geoq": [
    "compost",
-   "vermicompost",
-   "soil"
+   "vermicompost"
   ],
   "near": [
    19.07,
@@ -236,9 +229,8 @@ export const PHOTOS = [
   "pitch": 62,
   "bearing": -60,
   "geoq": [
-   "plant nursery",
    "nursery",
-   "garden centre"
+   "plants"
   ],
   "near": [
    19.07,
@@ -264,7 +256,7 @@ export const PHOTOS = [
   "bearing": 140,
   "geoq": [
    "terrace garden",
-   "rooftop garden",
+   "rooftop",
    "garden"
   ],
   "near": [

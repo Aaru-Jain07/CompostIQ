@@ -3,7 +3,7 @@
 // landscape, >= 1000 px wide, free licence (CC / public domain / GFDL), credited. Picks are cached for 7 days.
 // Order: cached pick -> Commons search -> the server's /photos copy -> the caller's drawn fallback.
 const API = 'https://commons.wikimedia.org/w/api.php';
-const KEY = 'compostiq_photos_v3', TTL = 7 * 864e5;
+const KEY = 'compostiq_photos_v4', TTL = 7 * 864e5;
 let cache = {};
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} };
@@ -37,11 +37,9 @@ export function resolvePhoto(p) {
     try {
       let got = null;
       if (p.file) got = pick(await commons({ titles: 'File:' + p.file, redirects: '1' }));
-      // 1) a photo GEOTAGGED in Mumbai that matches the shot (CirrusSearch nearcoord: = files whose camera position is near the spot)
+      // 1) a photo GEOTAGGED in Mumbai whose TITLE names the subject (CirrusSearch nearcoord: = files whose camera position is near the spot)
       if (!got && p.near) for (const q of p.geoq || []) {
-        got = pick(await commons({ generator: 'search', gsrnamespace: '6', gsrlimit: '20', gsrsearch: `${q} nearcoord:${p.near[2]}km,${p.near[0]},${p.near[1]}` }), true); if (got) break; }
-      // 2) any geotagged photo taken within 700 m of the spot itself
-      if (!got && p.lat != null) got = pick(await commons({ generator: 'geosearch', ggsnamespace: '6', ggslimit: '25', ggsradius: '700', ggscoord: `${p.lat}|${p.lon}` }), true);
+        got = pick(await commons({ generator: 'search', gsrnamespace: '6', gsrlimit: '20', gsrsearch: `intitle:"${q}" nearcoord:${p.near[2]}km,${p.near[0]},${p.near[1]}` }), true); if (got) break; }
       // 3) last resort: a matching photo from anywhere (then the card shows the place, not "taken here")
       for (const q of got ? [] : (p.search || [])) { got = pick(await commons({ generator: 'search', gsrnamespace: '6', gsrlimit: '12', gsrsearch: q + ' filetype:bitmap' })); if (got) break; }
       if (got) { used.add(got.title); cache[p.slug] = { ...got, at: Date.now() }; save(); return cache[p.slug]; }
