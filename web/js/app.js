@@ -154,17 +154,22 @@ function go(id) {
   if (S.core) { S.core.stop(); S.core = null; } if (S.fmap) { try { S.fmap.remove(); } catch (e) {} S.fmap = null; }
   if (S.replay) { S.replay.stop(); S.replay = null; }
   if (S.flive) { S.flive.stop(); S.flive = null; }
-  closeBatch(); S.view = id; S.sig = {}; S.enter = true; history.replaceState(null, '', '#' + id); renderNav(); setTitle(); Sound.csfx('nav'); refresh(true); $('#view').scrollTop = 0;
+  closeBatch(); S.view = id; S.sig = {}; S.enter = true; history.replaceState(null, '', '#' + id); renderNav(); setTitle(); Sound.csfx('nav');
+  $('#view').classList.add('loading'); refresh(true).finally(() => $('#view').classList.remove('loading')); $('#view').scrollTop = 0;
 }
-let busy = false;
+// one render at a time, but a click while one is running is never dropped: it re-runs for the latest view
+// (before, a click during a background refresh was ignored, so views needed a second click)
+let busy = false, again = false;
 async function refresh(force = false) {
-  if (busy) return; busy = true;
+  if (busy) { again = true; return; }
+  busy = true; const v = S.view;
   try {
-    const node = await (R[S.view] || R.overview)(force);
-    if (node) { const keep = $('#view').scrollTop; $('#view').replaceChildren(node); $('#view').scrollTop = keep; magnetic($('#view')); if (S.enter) enterView(node); }
-    S.enter = false;
-  } catch (e) { console.warn(e); $('#view').replaceChildren(el('div', { class: 'card' }, 'Could not load: ' + e.message)); }
+    const node = await (R[v] || R.overview)(force);
+    if (node && S.view === v) { const keep = $('#view').scrollTop; $('#view').replaceChildren(node); $('#view').scrollTop = keep; magnetic($('#view')); if (S.enter) enterView(node); }
+    if (S.view === v) S.enter = false;
+  } catch (e) { console.warn(e); if (S.view === v) $('#view').replaceChildren(el('div', { class: 'card' }, 'Could not load: ' + e.message)); }
   busy = false;
+  if (again || S.view !== v) { again = false; refresh(true); }
 }
 const changed = (k, d) => { const s = JSON.stringify(d); if (S.sig[k] === s) return false; S.sig[k] = s; return true; };
 let rT; const soon = (ms = 1500) => { clearTimeout(rT); rT = setTimeout(() => refresh(false), ms); };

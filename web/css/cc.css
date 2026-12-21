@@ -200,3 +200,5 @@ body[data-role=OPERATOR]{--role:#FFB547}body[data-role=SOCIETY_ADMIN]{--role:#7C
 .nrow .dot{width:10px;height:10px;border-radius:50%}.dot.ok{background:#7CFF6B;box-shadow:0 0 10px #7CFF6B}.dot.warn{background:#FFB547}.dot.bad{background:#FF5A4F}
 .side .nv.on{box-shadow:inset 3px 0 0 var(--role,#7CFF6B)}
 @media (max-width:1000px){.tasks{grid-template-columns:1fr}.wrow{grid-template-columns:26px 60px 1fr 64px}.wrow .cont,.wrow button{display:none}.nrow{grid-template-columns:14px 1fr 90px}.nrow em:nth-of-type(n+2){display:none}.rh-top{flex-direction:column}}
+
+#view.loading>*{opacity:.45;transition:opacity .15s}
