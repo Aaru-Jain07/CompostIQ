@@ -11,6 +11,7 @@ import { el } from './core.js';
 import { makeMap, flight, lerpCam, ease, satelliteCityStyle, warmMumbai } from './geo3d.js';
 import { attachLive } from './livemap.js';
 import { photorealStage } from './photoreal.js';
+import { twinStage } from './twin.js';
 import { loadInto } from './photos.js';
 
 const ORBIT = { center: [72.87, 19.07], zoom: 10.45, pitch: 48, bearing: -24 };     // the whole city: Colaba to Borivali, the harbour and the creek
@@ -33,8 +34,10 @@ export async function geoStage(root, shots, budget = 4000) {
   if (!shots.length || !shots.some(p => p.lat != null)) return null;
   const lowEnd = (navigator.hardwareConcurrency || 4) <= 4 || matchMedia('(max-width:700px)').matches;
   if (await photorealOn()) {
-    try { const pr = await photorealStage(root, shots, budget + 2500, { lowEnd }); if (pr) return pr; } catch (e) { /* fall back to the free map below */ }
+    try { const pr = await photorealStage(root, shots, budget + 2500, { lowEnd }); if (pr) return pr; } catch (e) { /* fall back below */ }
   }
+  // the street-level twin (SuRaksha-style): real OSM streets + buildings, satellite ground, traffic and people
+  try { const tw = await twinStage(root, shots, budget + 2000, { lowEnd }); if (tw) return tw; } catch (e) { console.warn('[twin]', e); }
   const box = el('div', { class: 'geo', 'aria-hidden': 'true' });
   root.prepend(box);
   warmMumbai(); shots.slice(0, 4).forEach(prefetch);

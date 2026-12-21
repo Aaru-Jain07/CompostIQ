@@ -288,3 +288,4 @@ main>.sec:not(.story){background:linear-gradient(90deg,rgba(4,6,4,.72) 0%,rgba(4
 .pr-pin{position:absolute;left:0;top:0;will-change:transform}.pr-pin>.gcard{transform:translate(-50%,-100%)}
 .pr-credits{position:absolute;right:10px;bottom:8px;z-index:5;max-width:60vw;font:500 10px var(--f-m);color:#cfe3d6;opacity:.85;pointer-events:auto}
 .pr-credits img{max-height:16px;vertical-align:middle}.pr-credits a{color:#cfe3d6}
+.tour .geo.tw canvas{position:absolute;inset:0;display:block}

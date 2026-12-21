@@ -225,7 +225,7 @@ export function createTour(root, photos, { film = true, facts = [], onFilmEnd } 
 
   let lastCredit = '';
   const setCredit = (c, slug) => { const cr = creditFor(slug), key = c + (cr ? cr.title : ''); if (key !== lastCredit) { lastCredit = key;
-    credit.replaceChildren(el('b', { text: c }), el('small', {}, cr ? el('a', { href: cr.page, target: '_blank', rel: 'noopener', text: `Photo: ${cr.artist} · ${cr.license} · Wikimedia Commons` }) : 'Photo: Wikimedia Commons (free licence)', ' · satellite inset © Esri')); } };
+    credit.replaceChildren(el('b', { text: c }), el('small', {}, cr ? el('a', { href: cr.page, target: '_blank', rel: 'noopener', text: `Photo: ${cr.artist} · ${cr.license} · Wikimedia Commons` }) : 'Photo: Wikimedia Commons (free licence)', ' · satellite © Esri · streets © OpenStreetMap')); } };
   // only animate while the hero is on screen
   let visible = true;
   new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { threshold: 0 }).observe(root);
