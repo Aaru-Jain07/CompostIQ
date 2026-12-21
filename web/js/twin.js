@@ -653,7 +653,7 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
     return { pin, node, img, p, state: null, loading: null };
   });
   const loadImg = k => { const c = cards[k]; if (c && !c.loading) c.loading = loadInto(c.img, c.p, null).then(r => { if (!r) c.node.classList.add('noimg'); return r; }); return c && c.loading; };
-  loadImg(0); loadImg(1);
+  loadImg(0); loadImg(1); loadImg(2);
   const setCard = (k, st) => { const c = cards[k]; if (c.state === st) return; c.state = st; c.hh = c.ww = 0; c.pin.style.display = st ? '' : 'none'; c.node.className = 'gcard' + (st ? ' ' + st : ''); };
 
   // ---------- render loop (own rAF; the film only sets the camera target) ----------
@@ -685,7 +685,7 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
       let px = w > 0 ? ((x / w) * .5 + .5) * cw : cw / 2, py = w > 0 ? (1 - ((y / w) * .5 + .5)) * ch : ch * .6;
       // keep the whole photo on screen: never above the top bar or past the sides (the stem still points at the spot)
       const hh = c.hh || (c.hh = c.node.offsetHeight || 0), ww = c.ww || (c.ww = c.node.offsetWidth || 0);
-      py = clamp(py, hh + 70, ch - 40); px = clamp(px, ww / 2 + 16, cw - ww / 2 - 16);
+      py = Math.max(hh + 78, Math.min(py, innerHeight - 30)); px = Math.max(ww / 2 + 16, Math.min(px, cw - ww / 2 - 16));
       c.pin.style.visibility = ''; c.pin.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`; });
   };
   raf = requestAnimationFrame(draw);
@@ -706,7 +706,7 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
     layout() { size(); },
     sample(i, local, glide, loop) {
       const n = shots.length, prevI = i ? i - 1 : loop ? n - 1 : -1;
-      sceneFor(i); sceneFor((i + 1) % n); loadImg(i); loadImg((i + 1) % n);
+      sceneFor(i); sceneFor((i + 1) % n); loadImg(i); loadImg((i + 1) % n); loadImg((i + 2) % n);
       if (local < glide && prevI >= 0) {
         // between streets: climb out into the haze, swap to the next street at the top, drop in
         const u = local / glide;

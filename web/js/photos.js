@@ -11,7 +11,7 @@ const used = new Set(Object.values(cache).map(c => c && c.title));
 const strip = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
 async function commons(params, ms = 6000) {
-  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'imageinfo|coordinates', colimit: 'max', iiprop: 'url|size|extmetadata', iiurlwidth: String(Math.min(2400, Math.max(1280, Math.round(innerWidth * Math.min(devicePixelRatio || 1, 1.5))))), ...params });
+  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'imageinfo|coordinates', colimit: 'max', iiprop: 'url|size|extmetadata', iiurlwidth: String(Math.min(1600, Math.max(960, Math.round(innerWidth * Math.min(devicePixelRatio || 1, 1.25) * .8)))), ...params });
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
   try { const r = await fetch(API + '?' + q, { signal: ctl.signal }); return (await r.json()).query?.pages || {}; } finally { clearTimeout(to); }
 }
