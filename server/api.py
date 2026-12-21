@@ -841,7 +841,14 @@ class Handler(BaseHTTPRequestHandler):
             if z != 14 or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
                 raise ApiError(400, "BAD_TILE")
             data = overture.tile(z, x, y)
+            gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+            if gz:
+                import gzip as _gz
+                data = _gz.compress(data, 6)
             self.send_response(200)
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Type", "application/vnd.mapbox-vector-tile")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "public, max-age=86400, s-maxage=2592000")
