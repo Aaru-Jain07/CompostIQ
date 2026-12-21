@@ -289,3 +289,10 @@ main>.sec:not(.story){background:linear-gradient(90deg,rgba(4,6,4,.72) 0%,rgba(4
 .pr-credits{position:absolute;right:10px;bottom:8px;z-index:5;max-width:60vw;font:500 10px var(--f-m);color:#cfe3d6;opacity:.85;pointer-events:auto}
 .pr-credits img{max-height:16px;vertical-align:middle}.pr-credits a{color:#cfe3d6}
 .tour .geo.tw canvas{position:absolute;inset:0;display:block}
+.tour .geo.tw .pr-pin{left:24px;top:84px;transform:none!important}
+.tour .geo.tw .pr-pin>.gcard{transform:none}
+.tour .geo.tw .gstem,.tour .geo.tw .gpin{display:none}
+.tour.stage-geo .geo.tw .gframe{width:min(38vw,560px)}
+.tour .geo.tw .gcard.on .gframe{animation:twIn .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes twIn{from{opacity:0;transform:translateX(-24px) scale(.96)}to{opacity:1;transform:none}}
+@media (max-width:700px){.tour .geo.tw .pr-pin{left:4vw;top:70px}.tour.stage-geo .geo.tw .gframe{width:92vw}}

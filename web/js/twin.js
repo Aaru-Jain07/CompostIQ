@@ -679,14 +679,6 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
     common(P.inst);
     for (const n in kit) { const k = kit[n]; if (!k.n) continue; gl.uniform1f(P.inst.u.uWalk, n.startsWith('person') ? 1 : n === 'tree' ? 2 : 0); gl.bindVertexArray(k.v.v); gl.drawElementsInstanced(gl.TRIANGLES, k.v.n, gl.UNSIGNED_INT, 0, k.n); }
     gl.bindVertexArray(null);
-    // cards: project the spot (8 m up) to the screen
-    const cw = box.clientWidth, ch = box.clientHeight;
-    cards.forEach(c => { if (!c.state) return; const x = VP[0] * 0 + VP[4] * 8 + VP[12], y = VP[5] * 8 + VP[13], w = VP[7] * 8 + VP[15];
-      let px = w > 0 ? ((x / w) * .5 + .5) * cw : cw / 2, py = w > 0 ? (1 - ((y / w) * .5 + .5)) * ch : ch * .6;
-      // keep the whole photo on screen: never above the top bar or past the sides (the stem still points at the spot)
-      const hh = c.hh || (c.hh = c.node.offsetHeight || 0), ww = c.ww || (c.ww = c.node.offsetWidth || 0);
-      py = Math.max(hh + 78, Math.min(py, innerHeight - 30)); px = Math.max(ww / 2 + 16, Math.min(px, cw - ww / 2 - 16));
-      c.pin.style.visibility = ''; c.pin.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0)`; });
   };
   raf = requestAnimationFrame(draw);
   const onResize = () => size(); addEventListener('resize', onResize);
@@ -719,8 +711,8 @@ export async function twinStage(root, shots, budget = 6000, { lowEnd = false } =
         if (!stops[i].scene) return;            // still loading: hold the last frame
         setStop(i); fog = .0016; camNow = view(i, prevI < 0 && local < glide ? 0 : (local - glide) / (1 - glide));
       }
-      const landed = local >= glide * .86;
-      cards.forEach((c, k) => setCard(k, k === i ? (landed ? 'on' : 'up') : ''));
+      // the photo stays on screen for the whole shot (picture-in-picture), so it can actually be looked at
+      cards.forEach((c, k) => setCard(k, k === i ? 'on' : ''));
       if (shown !== i) shown = i;
     },
     overview(u) {
